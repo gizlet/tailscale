@@ -20,8 +20,13 @@ import (
 	"time"
 )
 
-// How long a press or a set waits for tailscaled, within the launcher's 20 seconds.
-const settingsWait = 12 * time.Second
+// A settings command finishes within commandBudget, inside the launcher's 20
+// seconds, and a sign-in waits for tailscaled at most settingsWait of it.
+// Variables so tests can shorten them.
+var (
+	commandBudget = 16 * time.Second
+	settingsWait  = 12 * time.Second
+)
 
 // status is the part of tailscaled's ipnstate.Status the page shows.
 type status struct {
@@ -51,9 +56,10 @@ type prefs struct {
 	Hostname    string
 }
 
-// localAPI is tailscaled's LocalAPI on its Unix socket.
+// localAPI is tailscaled's LocalAPI on its Unix socket; every request ends with ctx.
 type localAPI struct {
 	client *http.Client
+	ctx    context.Context
 }
 
 func newLocalAPI(socket string) *localAPI {
@@ -61,11 +67,22 @@ func newLocalAPI(socket string) *localAPI {
 		var d net.Dialer
 		return d.DialContext(ctx, "unix", socket)
 	}
-	return &localAPI{client: &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}}
+	return &localAPI{client: &http.Client{Transport: &http.Transport{DialContext: dial}}, ctx: context.Background()}
 }
 
-// errStopped is a LocalAPI that cannot be reached: tailscaled is not running.
-var errStopped = errors.New("tailscaled is not running")
+// within is the same LocalAPI with its requests ending with ctx.
+func (l *localAPI) within(ctx context.Context) *localAPI {
+	c := *l
+	c.ctx = ctx
+	return &c
+}
+
+var (
+	// errStopped is a LocalAPI that cannot be reached: tailscaled is not running.
+	errStopped = errors.New("tailscaled is not running")
+	// errLate is a LocalAPI that did not answer before the command's deadline.
+	errLate = errors.New("tailscaled did not answer in time")
+)
 
 func (l *localAPI) call(method, path string, body any, out any) error {
 	var reader io.Reader
@@ -76,7 +93,7 @@ func (l *localAPI) call(method, path string, body any, out any) error {
 		}
 		reader = bytes.NewReader(data)
 	}
-	req, err := http.NewRequest(method, "http://local-tailscaled.sock/localapi/v0/"+path, reader)
+	req, err := http.NewRequestWithContext(l.ctx, method, "http://local-tailscaled.sock/localapi/v0/"+path, reader)
 	if err != nil {
 		return err
 	}
@@ -85,6 +102,9 @@ func (l *localAPI) call(method, path string, body any, out any) error {
 	}
 	res, err := l.client.Do(req)
 	if err != nil {
+		if l.ctx.Err() != nil {
+			return errLate
+		}
 		var netErr *net.OpError
 		if errors.As(err, &netErr) && netErr.Op == "dial" {
 			return errStopped
@@ -94,6 +114,9 @@ func (l *localAPI) call(method, path string, body any, out any) error {
 	defer res.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	if err != nil {
+		if l.ctx.Err() != nil {
+			return errLate
+		}
 		return err
 	}
 	if res.StatusCode >= 300 {
@@ -140,18 +163,21 @@ func (l *localAPI) start(authKey string) error {
 	return l.call(http.MethodPost, "start", options, nil)
 }
 
-// waitFor asks for the status until done says so, or settingsWait passes.
-func (l *localAPI) waitFor(done func(*status) bool) (*status, bool) {
-	deadline := time.Now().Add(settingsWait)
+// waitFor asks for the status until done says so, for at most settingsWait
+// and never past the command's deadline: a request that hangs ends with it.
+func (l *localAPI) waitFor(done func(*status) bool) bool {
+	ctx, cancel := context.WithTimeout(l.ctx, settingsWait)
+	defer cancel()
+	waiting := l.within(ctx)
 	for {
-		st, err := l.status()
-		if err == nil && done(st) {
-			return st, true
+		if st, err := waiting.status(); err == nil && done(st) {
+			return true
 		}
-		if time.Now().After(deadline) {
-			return st, false
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(250 * time.Millisecond):
 		}
-		time.Sleep(250 * time.Millisecond)
 	}
 }
 
@@ -208,6 +234,7 @@ var texts = map[string][2]string{
 	"err.authkey":    {"The auth key was not accepted. Check it and try again.", "Auth Key 未被接受，请检查后重试。"},
 	"err.hostname":   {"Use up to 63 letters, digits and hyphens for the device name.", "设备名称只能包含最多 63 个字母、数字和连字符。"},
 	"err.stopped":    {"Tailscale is not running. Turn on Running first.", "Tailscale 未运行，请先打开“运行中”。"},
+	"err.late":       {"Tailscale did not answer in time. Try again.", "Tailscale 没有及时响应，请重试。"},
 }
 
 // text is the string for key in lang, English unless lang is Chinese.
@@ -318,12 +345,18 @@ func validHostname(name string) bool {
 	return true
 }
 
-// runSettings carries out a settings command and returns what to print.
+// runSettings carries out a settings command within commandBudget and returns what to print.
 func runSettings(api *localAPI, lang string, args []string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), commandBudget)
+	defer cancel()
+	api = api.within(ctx)
 	t := func(key string) string { return text(lang, key) }
 	stopped := func(err error) error {
-		if errors.Is(err, errStopped) {
+		switch {
+		case errors.Is(err, errStopped):
 			return errors.New(t("err.stopped"))
+		case errors.Is(err, errLate):
+			return errors.New(t("err.late"))
 		}
 		return err
 	}
@@ -337,7 +370,7 @@ func runSettings(api *localAPI, lang string, args []string) (string, error) {
 		if errors.Is(err, errStopped) {
 			st, p = nil, nil
 		} else if err != nil {
-			return "", err
+			return "", stopped(err)
 		}
 		host, _ := os.Hostname()
 		data, err := json.Marshal(buildPage(lang, st, p, host))
@@ -349,7 +382,7 @@ func runSettings(api *localAPI, lang string, args []string) (string, error) {
 		if err := api.call(http.MethodPost, "login-interactive", nil, nil); err != nil {
 			return "", stopped(err)
 		}
-		if _, ok := api.waitFor(func(st *status) bool { return st.AuthURL != "" || st.BackendState == "Running" }); !ok {
+		if !api.waitFor(func(st *status) bool { return st.AuthURL != "" || st.BackendState == "Running" }) {
 			return "", errors.New(t("err.link"))
 		}
 		return "", nil
@@ -379,7 +412,7 @@ func runSettings(api *localAPI, lang string, args []string) (string, error) {
 			if err := api.start(key); err != nil {
 				return "", stopped(err)
 			}
-			if _, ok := api.waitFor(func(st *status) bool { return st.BackendState != "NeedsLogin" && st.BackendState != "NoState" }); !ok {
+			if !api.waitFor(func(st *status) bool { return st.BackendState != "NeedsLogin" && st.BackendState != "NoState" }) {
 				return "", errors.New(t("err.authkey"))
 			}
 			return "", nil

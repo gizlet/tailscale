@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // labels lists a page's rows as "type:id:label" for comparison.
@@ -118,7 +119,9 @@ func TestValidHostname(t *testing.T) {
 
 // fakeTailscaled is a LocalAPI on a Unix socket that keeps state as tailscaled would.
 type fakeTailscaled struct {
-	mu      sync.Mutex
+	mu sync.Mutex
+	// Requests for the status wait this long first, as a hung tailscaled would.
+	stall   time.Duration
 	state   string
 	authURL string
 	prefs   map[string]any
@@ -127,6 +130,13 @@ type fakeTailscaled struct {
 }
 
 func (f *fakeTailscaled) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/localapi/v0/status" && f.stall > 0 {
+		select {
+		case <-time.After(f.stall):
+		case <-r.Context().Done():
+			return
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if r.Host != "local-tailscaled.sock" {
@@ -249,5 +259,26 @@ func TestSettingsWhenTailscaledIsStopped(t *testing.T) {
 	}
 	if _, err := runSettings(api, "en", []string{"set", "ssh", "true"}); err == nil || !strings.Contains(err.Error(), "Turn on Running") {
 		t.Errorf("set = %v", err)
+	}
+}
+
+func TestSettingsCommandsKeepOneDeadline(t *testing.T) {
+	budget, wait := commandBudget, settingsWait
+	commandBudget, settingsWait = 1500*time.Millisecond, time.Second
+	t.Cleanup(func() { commandBudget, settingsWait = budget, wait })
+	f := &fakeTailscaled{state: "NeedsLogin", prefs: map[string]any{}, stall: time.Hour}
+	api := newLocalAPI(serveFake(t, f))
+
+	start := time.Now()
+	_, err := runSettings(api, "en", []string{"press", "login"})
+	if err == nil || !strings.Contains(err.Error(), "sign-in code") {
+		t.Errorf("a hung status ends the wait with its own message: %v", err)
+	}
+	_, err = runSettings(api, "zh-CN", []string{"show"})
+	if err == nil || err.Error() != "Tailscale 没有及时响应，请重试。" {
+		t.Errorf("show = %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 4*time.Second {
+		t.Errorf("two commands took %s, past their deadlines", elapsed)
 	}
 }
