@@ -55,12 +55,13 @@ short=$(printf %s "$TAILSCALE_COMMIT" | cut -c1-9)
 	TAGS=ts_include_cli,ts_omit_systray ./build_dist.sh --strip -o "$stage/bin/tailscaled" ./cmd/tailscaled
 )
 
-# The service entry and the CLI wrapper from this repository.
+# The service entry and the CLI and settings wrappers from this repository.
 version=$("$gzl" field gizlet.toml version)
 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false \
 	-ldflags "-s -w -X main.packageVersion=$version -X main.tailscaleVersion=$TAILSCALE_VERSION" \
 	-o "$stage/bin/tailscale-service" ./cmd/tailscale-service
 cp packaging/tailscale "$stage/bin/tailscale"
+cp packaging/tailscale-settings "$stage/bin/tailscale-settings"
 
 # License texts for this package, Go, Tailscale and every module linked into
 # either binary, read from their build information.

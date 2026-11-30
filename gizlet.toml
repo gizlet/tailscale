@@ -1,8 +1,8 @@
 id = "io.gizlet.tailscale"
 name = "Tailscale"
-version = "0.1.1"
+version = "0.2.0"
 kind = "service"
-description = "Join your handheld to your own tailnet with the open-source Tailscale client, running in the background."
+description = "Put your handheld on your own tailnet: sign in by scanning a code in Services, then reach it by name with SSH, scp and Taildrop from anywhere. The open-source Tailscale client, running in the background."
 subcategories = ["network"]
 color = "#3d3a8c"
 license = "BSD-3-Clause"
@@ -13,7 +13,7 @@ icon = "store/icon.png"
 zh-CN = "Tailscale"
 
 [descriptions]
-zh-CN = "用开源的 Tailscale 客户端在后台把掌机加入你自己的 tailnet。"
+zh-CN = "把掌机加入你自己的 tailnet：在“服务”里扫码登录，随时随地用名称通过 SSH、scp 和 Taildrop 访问它。开源 Tailscale 客户端，在后台运行。"
 
 [links]
 website = "https://github.com/gizlet/tailscale"
@@ -26,3 +26,4 @@ zh-CN = "store/about.zh-CN.md"
 target = "aarch64-unknown-linux-gnu"
 tier = "lite"
 entry = "bin/tailscale-service"
+settings = "bin/tailscale-settings"

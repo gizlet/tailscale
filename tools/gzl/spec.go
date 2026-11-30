@@ -39,6 +39,8 @@ type Package struct {
 	Target string `toml:"target"`
 	Tier   string `toml:"tier"`
 	Entry  string `toml:"entry"`
+	// The service's settings program, which the launcher's page for it runs.
+	Settings string `toml:"settings"`
 }
 
 // Manifest is a package's manifest.json, schema 2. Field order follows the format's examples.
@@ -56,6 +58,7 @@ type Manifest struct {
 	Target       string            `json:"target"`
 	Tier         string            `json:"tier"`
 	Entry        string            `json:"entry"`
+	Settings     string            `json:"settings,omitempty"`
 	Icon         string            `json:"icon,omitempty"`
 }
 
@@ -107,6 +110,14 @@ func loadSpec(path string) (*Spec, error) {
 		if err := checkName(pkg.Entry); err != nil {
 			return nil, fmt.Errorf("%s: entry: %w", path, err)
 		}
+		if pkg.Settings != "" {
+			if spec.Kind != "service" {
+				return nil, fmt.Errorf("%s: settings is for services", path)
+			}
+			if err := checkName(pkg.Settings); err != nil {
+				return nil, fmt.Errorf("%s: settings: %w", path, err)
+			}
+		}
 	}
 	return &spec, nil
 }
@@ -139,6 +150,7 @@ func (s *Spec) manifest(pkg Package, icon string) Manifest {
 		Target:       pkg.Target,
 		Tier:         pkg.Tier,
 		Entry:        pkg.Entry,
+		Settings:     pkg.Settings,
 		Icon:         icon,
 	}
 }
