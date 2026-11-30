@@ -14,7 +14,7 @@ set -eu
 	[ -z "$unformatted" ] || die "not gofmt-formatted: $unformatted"
 	go vet ./...
 	go test ./...
-	for script in scripts/*.sh packaging/tailscale; do
+	for script in scripts/*.sh packaging/tailscale packaging/tailscale-settings; do
 		sh -n "$script"
 	done
 )

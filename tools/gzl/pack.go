@@ -69,6 +69,11 @@ func pack(specPath, stage, outDir string) (string, error) {
 	if err := checkELF(entry, pkg.Target); err != nil {
 		return "", fmt.Errorf("entry %s: %w", pkg.Entry, err)
 	}
+	if pkg.Settings != "" {
+		if info, err := os.Stat(filepath.Join(stage, filepath.FromSlash(pkg.Settings))); err != nil || info.Mode()&0o111 == 0 {
+			return "", fmt.Errorf("settings %s is missing or not executable", pkg.Settings)
+		}
+	}
 
 	files, err := stageFiles(stage)
 	if err != nil {

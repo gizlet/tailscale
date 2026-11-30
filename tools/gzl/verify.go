@@ -146,8 +146,10 @@ func verify(specPath string, upstream Upstream, file string) error {
 		}
 		binaries[filepath.Base(name)] = bi
 	}
-	if cli, ok := contents["bin/tailscale"]; !ok || modes["bin/tailscale"]&0o111 == 0 || !bytes.HasPrefix(cli, []byte("#!/bin/sh\n")) {
-		return fmt.Errorf("bin/tailscale is missing, not executable or not a shell script")
+	for _, name := range []string{"bin/tailscale", manifest.Settings} {
+		if script, ok := contents[name]; !ok || modes[name]&0o111 == 0 || !bytes.HasPrefix(script, []byte("#!/bin/sh\n")) {
+			return fmt.Errorf("%s is missing, not executable or not a shell script", name)
+		}
 	}
 	if err := verifyTailscaled(binaries["tailscaled"], contents["bin/tailscaled"], upstream); err != nil {
 		return fmt.Errorf("bin/tailscaled: %w", err)

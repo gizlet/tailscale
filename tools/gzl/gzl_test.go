@@ -166,7 +166,7 @@ func TestLoadSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if spec.ID != "io.gizlet.tailscale" || spec.Kind != "service" || len(spec.Packages) != 1 || spec.Packages[0].Entry != "bin/tailscale-service" {
+	if spec.ID != "io.gizlet.tailscale" || spec.Kind != "service" || len(spec.Packages) != 1 || spec.Packages[0].Entry != "bin/tailscale-service" || spec.Packages[0].Settings != "bin/tailscale-settings" {
 		t.Errorf("gizlet.toml: %+v", spec)
 	}
 	if len(spec.Subcategories) != 1 || spec.Subcategories[0] != "network" {
@@ -178,6 +178,8 @@ func TestLoadSpec(t *testing.T) {
 		"bad kind":         strings.Replace(testSpec, `kind = "service"`, `kind = "daemon"`, 1),
 		"bad id":           strings.Replace(testSpec, "io.gizlet.example", "Example", 1),
 		"bad entry":        strings.Replace(testSpec, "bin/example", "../example", 1),
+		"bad settings":     strings.Replace(testSpec, `entry = "bin/example"`, "entry = \"bin/example\"\nsettings = \"../settings\"", 1),
+		"app settings":     strings.Replace(strings.Replace(testSpec, `kind = "service"`, `kind = "app"`, 1), `entry = "bin/example"`, "entry = \"bin/example\"\nsettings = \"bin/settings\"", 1),
 	} {
 		file := filepath.Join(t.TempDir(), "gizlet.toml")
 		writeFile(t, file, []byte(text), 0o644)

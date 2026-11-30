@@ -67,11 +67,11 @@ jobs:
           ref: ${{ needs.start.outputs.head_sha || github.sha }}
           persist-credentials: false
       - name: Build the package
-        run: ./scripts/build.sh dist
+        run: ./scripts/dev.sh package
       - name: Rebuild from scratch and compare
         run: ./scripts/build.sh --clean-cache "$RUNNER_TEMP/rebuild" && cmp dist/*.gzl "$RUNNER_TEMP"/rebuild/*.gzl
       - name: Test and verify the package
-        run: ./scripts/test.sh dist/*.gzl
+        run: ./scripts/dev.sh test
       - name: Smoke-test the service under systemd
         run: sudo ./scripts/smoke-test.sh dist/*.gzl
       - run: sha256sum dist/*.gzl | tee -a "$GITHUB_STEP_SUMMARY"

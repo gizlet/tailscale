@@ -7,6 +7,10 @@
 //
 // Run as "tailscale-service cli ARGS", as bin/tailscale does, it runs the
 // Tailscale CLI against that socket.
+//
+// Run as "tailscale-service settings show|set ID VALUE|press ID", as
+// bin/tailscale-settings does, it serves the launcher's settings page for the
+// service (see settings.go).
 package main
 
 import (
@@ -69,11 +73,25 @@ func main() {
 				fmt.Fprintf(os.Stderr, "Tailscale is not running. Start it with: gizlet service start %s\n", serviceID)
 			}
 		}
+	case args[0] == "settings":
+		socket, err := clientSocket(os.Getenv)
+		if err != nil {
+			fail(err)
+		}
+		out, err := runSettings(newLocalAPI(socket), os.Getenv("GIZLET_LANG"), args[1:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		if out != "" {
+			fmt.Println(out)
+		}
+		return
 	case len(args) == 1 && (args[0] == "--version" || args[0] == "version"):
 		fmt.Printf("%s %s (Tailscale %s)\n", serviceID, packageVersion, tailscaleVersion)
 		return
 	default:
-		fmt.Fprintf(os.Stderr, "usage: %s [cli ARGS... | --version]\n", filepath.Base(os.Args[0]))
+		fmt.Fprintf(os.Stderr, "usage: %s [cli ARGS... | settings show|set ID VALUE|press ID | --version]\n", filepath.Base(os.Args[0]))
 		os.Exit(2)
 	}
 	if err != nil {
@@ -123,13 +141,7 @@ func daemon(pkg string, getenv lookupFunc, environ []string) (command, error) {
 
 // cli is the Tailscale CLI connected to this service's daemon.
 func cli(pkg string, args []string, getenv lookupFunc, environ []string) (command, error) {
-	runtime := getenv("GIZLET_RUNTIME_DIR")
-	if runtime == "" {
-		runtime = filepath.Join(runtimeRoot, serviceID)
-	} else if !filepath.IsAbs(runtime) {
-		return command{}, fmt.Errorf("GIZLET_RUNTIME_DIR=%q is not an absolute path", runtime)
-	}
-	socket, err := socketPath(runtime)
+	socket, err := clientSocket(getenv)
 	if err != nil {
 		return command{}, err
 	}
@@ -140,6 +152,18 @@ func cli(pkg string, args []string, getenv lookupFunc, environ []string) (comman
 		env:    setenv(environ, map[string]string{"TS_BE_CLI": ""}),
 		socket: socket,
 	}, nil
+}
+
+// clientSocket is the daemon's LocalAPI socket, for programs that talk to it:
+// in GIZLET_RUNTIME_DIR, or in the service's runtime folder on Gizlet OS.
+func clientSocket(getenv lookupFunc) (string, error) {
+	runtime := getenv("GIZLET_RUNTIME_DIR")
+	if runtime == "" {
+		runtime = filepath.Join(runtimeRoot, serviceID)
+	} else if !filepath.IsAbs(runtime) {
+		return "", fmt.Errorf("GIZLET_RUNTIME_DIR=%q is not an absolute path", runtime)
+	}
+	return socketPath(runtime)
 }
 
 // serviceDir is the absolute folder named by the first variable set, which

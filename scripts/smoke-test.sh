@@ -5,6 +5,7 @@
 # unpacked under services/<id>, started by a systemd unit like the one
 # `gizlet install` writes, with GIZLET_STATE_DIR and a RuntimeDirectory under
 # /run/gizlet-services. Checks that it starts, that bin/tailscale reaches it,
+# that the launcher's settings program changes prefs and gets a sign-in code, and
 # that it gets a sign-in URL from the Tailscale control server (which is never
 # opened, so nothing joins a tailnet), that a stop shuts tailscaled down
 # cleanly, that its state survives a restart, and that it leaves no network
@@ -66,7 +67,7 @@ step "install $package"
 mkdir -p "$install" "$(dirname "$state")"
 unzip -q "$package" -d "$install"
 (cd "$install" && sha256sum --quiet -c CHECKSUMS)
-[ "$(jq -r '.schema, .kind, .entry' "$install/manifest.json" | tr '\n' ' ')" = "2 service bin/tailscale-service " ] || fail "manifest.json"
+[ "$(jq -r '.schema, .kind, .entry, .settings' "$install/manifest.json" | tr '\n' ' ')" = "2 service bin/tailscale-service bin/tailscale-settings " ] || fail "manifest.json"
 "$install/bin/tailscale-service" --version
 
 before=$work/network-before
@@ -118,6 +119,21 @@ until [ "$("$install/bin/tailscale" status --json | jq -r .BackendState)" = Need
 	sleep 0.5
 done
 echo "BackendState: NeedsLogin"
+
+step "settings page, as the launcher runs it"
+settings() {
+	(cd "$install" && env GIZLET_SERVICE_ID=$id GIZLET_SERVICE_DIR="$install" GIZLET_STATE_DIR="$state" GIZLET_RUNTIME_DIR="$runtime" GIZLET_LANG=en "$install/bin/tailscale-settings" "$@")
+}
+settings show | jq -e '.rows | any(.id == "login") and any(.id == "ssh" and .value == false)' >/dev/null || fail "the signed-out page has no Sign in"
+settings set ssh true
+settings set hostname smoke-test
+"$install/bin/tailscale" debug prefs | jq -e '.RunSSH == true and .Hostname == "smoke-test"' >/dev/null || fail "settings did not change the prefs"
+settings set hostname 'not a name' 2>/dev/null && fail "an invalid device name was accepted"
+settings set ssh false
+settings set hostname ''
+settings press login
+settings show | jq -e '.rows | any(.type == "link" and (.url | startswith("https://login.tailscale.com/a/")))' >/dev/null || fail "no sign-in code after Sign in"
+echo "settings: prefs changed, sign-in code shown (not opened)"
 
 step "sign-in URL from the control server"
 timeout 90 "$install/bin/tailscale" up --timeout=75s >"$work/up.log" 2>&1 &
