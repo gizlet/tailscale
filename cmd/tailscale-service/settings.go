@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 )
@@ -205,7 +206,9 @@ var texts = map[string][2]string{
 	"account":        {"Account", "账户"},
 	"settings":       {"Settings", "设置"},
 	"stopped":        {"Tailscale is stopped", "Tailscale 未运行"},
-	"stopped.body":   {"Turn on Running above to sign in and change its settings.", "打开上方的“运行中”后即可登录和更改设置。"},
+	"stopped.body":   {"Start it to sign in and change its settings.", "启动后即可登录和更改设置。"},
+	"start":          {"Start Tailscale", "启动 Tailscale"},
+	"err.start":      {"Tailscale could not be started: ", "无法启动 Tailscale："},
 	"starting":       {"Starting Tailscale", "正在启动 Tailscale"},
 	"signedout":      {"Not signed in", "未登录"},
 	"signedout.body": {"Sign in to add this handheld to your tailnet. Press Sign in, then scan the code with your phone.", "登录后，这台掌机会加入你的 tailnet。按“登录”，再用手机扫描二维码。"},
@@ -233,7 +236,7 @@ var texts = map[string][2]string{
 	"err.link":       {"Tailscale did not get a sign-in code. Check the network and try again.", "Tailscale 没有获取到登录二维码，请检查网络后重试。"},
 	"err.authkey":    {"The auth key was not accepted. Check it and try again.", "Auth Key 未被接受，请检查后重试。"},
 	"err.hostname":   {"Use up to 63 letters, digits and hyphens for the device name.", "设备名称只能包含最多 63 个字母、数字和连字符。"},
-	"err.stopped":    {"Tailscale is not running. Turn on Running first.", "Tailscale 未运行，请先打开“运行中”。"},
+	"err.stopped":    {"Tailscale is not running. Start it first.", "Tailscale 未运行，请先启动它。"},
 	"err.late":       {"Tailscale did not answer in time. Try again.", "Tailscale 没有及时响应，请重试。"},
 }
 
@@ -251,7 +254,9 @@ func buildPage(lang string, st *status, p *prefs, osHostname string) page {
 	t := func(key string) string { return text(lang, key) }
 	rows := []row{{Type: "section", Label: t("account")}}
 	if st == nil || p == nil {
-		rows = append(rows, row{Type: "notice", Label: t("stopped"), Body: t("stopped.body")})
+		rows = append(rows,
+			row{Type: "notice", Label: t("stopped"), Body: t("stopped.body")},
+			row{Type: "button", ID: "start", Label: t("start")})
 		return page{Rows: rows, Refresh: 3}
 	}
 	refresh := 5
@@ -319,6 +324,24 @@ func buildPage(lang string, st *status, p *prefs, osHostname string) page {
 	return page{Rows: rows, Refresh: refresh}
 }
 
+// startService starts this service as the launcher's Running switch does,
+// with Gizlet OS's gizlet command, and waits for tailscaled's socket.
+var startService = func(ctx context.Context) error {
+	gizlet, err := exec.LookPath("gizlet")
+	if err != nil {
+		gizlet = "/usr/bin/gizlet"
+	}
+	out, err := exec.CommandContext(ctx, gizlet, "service", "start", serviceID).CombinedOutput()
+	if err != nil {
+		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+		if last := strings.TrimSpace(lines[len(lines)-1]); last != "" {
+			return errors.New(strings.TrimPrefix(last, "gizlet: "))
+		}
+		return err
+	}
+	return nil
+}
+
 // appendAccount adds the signed-in user and tailnet, when tailscaled knows them.
 func appendAccount(rows []row, t func(string) string, st *status) []row {
 	if st.Self != nil {
@@ -384,6 +407,11 @@ func runSettings(api *localAPI, lang string, args []string) (string, error) {
 		}
 		if !api.waitFor(func(st *status) bool { return st.AuthURL != "" || st.BackendState == "Running" }) {
 			return "", errors.New(t("err.link"))
+		}
+		return "", nil
+	case len(args) == 2 && args[0] == "press" && args[1] == "start":
+		if err := startService(ctx); err != nil {
+			return "", errors.New(t("err.start") + err.Error())
 		}
 		return "", nil
 	case len(args) == 2 && args[0] == "press" && args[1] == "logout":

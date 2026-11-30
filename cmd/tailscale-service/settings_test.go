@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -33,7 +35,7 @@ func find(p page, id string) *row {
 
 func TestPageWhenStopped(t *testing.T) {
 	p := buildPage("en", nil, nil, "gizlet-a1b2")
-	if got := strings.Join(labels(p), "|"); got != "section::Account|notice::Tailscale is stopped" {
+	if got := strings.Join(labels(p), "|"); got != "section::Account|notice::Tailscale is stopped|button:start:Start Tailscale" {
 		t.Errorf("rows = %s", got)
 	}
 }
@@ -253,11 +255,22 @@ func TestSettingsCommands(t *testing.T) {
 
 func TestSettingsWhenTailscaledIsStopped(t *testing.T) {
 	api := newLocalAPI(filepath.Join(t.TempDir(), "missing.sock"))
+	started := 0
+	start := startService
+	t.Cleanup(func() { startService = start })
+	startService = func(context.Context) error { started++; return nil }
+	if _, err := runSettings(api, "en", []string{"press", "start"}); err != nil || started != 1 {
+		t.Errorf("start: %v, %d", err, started)
+	}
+	startService = func(context.Context) error { return errors.New("no systemd") }
+	if _, err := runSettings(api, "zh-CN", []string{"press", "start"}); err == nil || err.Error() != "无法启动 Tailscale：no systemd" {
+		t.Errorf("start = %v", err)
+	}
 	out, err := runSettings(api, "zh-CN", []string{"show"})
 	if err != nil || !strings.Contains(out, "Tailscale 未运行") {
 		t.Errorf("show = %s, %v", out, err)
 	}
-	if _, err := runSettings(api, "en", []string{"set", "ssh", "true"}); err == nil || !strings.Contains(err.Error(), "Turn on Running") {
+	if _, err := runSettings(api, "en", []string{"set", "ssh", "true"}); err == nil || !strings.Contains(err.Error(), "Start it first") {
 		t.Errorf("set = %v", err)
 	}
 }

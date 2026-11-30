@@ -191,7 +191,8 @@ func (s licenseSources) dir(c *Component) (string, error) {
 
 // collectLicenses copies every component's license files under out (the package's licenses
 // folder) and writes an index. It fails if any component has none.
-func collectLicenses(stage string, binaries map[string]*debug.BuildInfo, sources licenseSources) ([]*Component, error) {
+// native, when not nil, adds the settings program's crates, toolchain parts and fonts.
+func collectLicenses(stage string, binaries map[string]*debug.BuildInfo, sources licenseSources, native *nativeSources) ([]*Component, error) {
 	list, err := components(binaries)
 	if err != nil {
 		return nil, err
@@ -202,7 +203,8 @@ func collectLicenses(stage string, binaries map[string]*debug.BuildInfo, sources
 		if err != nil {
 			return nil, err
 		}
-		files, err := moduleLicenseFiles(dir, c.Path == "go")
+		// This repository's own terms are at its root; the settings program's fonts are listed apart.
+		files, err := moduleLicenseFiles(dir, c.Path == "go" || c.Path == "github.com/gizlet/tailscale")
 		if err != nil {
 			return nil, fmt.Errorf("%s@%s: %w", c.Path, c.Version, err)
 		}
@@ -241,6 +243,24 @@ func collectLicenses(stage string, binaries map[string]*debug.BuildInfo, sources
 	if len(unknown) > 0 {
 		return nil, fmt.Errorf("unrecognized license terms for %s; review them before shipping", strings.Join(unknown, ", "))
 	}
+	if native != nil {
+		more, err := native.components()
+		if err != nil {
+			return nil, err
+		}
+		if err := copyNative(stage, more); err != nil {
+			return nil, err
+		}
+		// The settings program's own code is this repository's, like the service entry's.
+		for _, c := range list {
+			if sources.modules[c.Path] != "" && c.Path != "tailscale.com" {
+				c.UsedBy = append(c.UsedBy, native.program)
+			}
+		}
+		for _, c := range more {
+			list = append(list, c.Component)
+		}
+	}
 	index := licenseIndex(list)
 	if err := os.WriteFile(filepath.Join(stage, "licenses", "README.md"), index, 0o644); err != nil {
 		return nil, err
@@ -266,7 +286,8 @@ func identify(texts [][]byte) string {
 	if hasNorm("Mozilla Public License Version 2.0") || hasNorm("Mozilla Public License, version 2.0") {
 		found = append(found, "MPL-2.0")
 	}
-	if hasNorm("Permission is hereby granted, free of charge") {
+	// The SIL Open Font License grants permission to "any person obtaining a copy of the Font Software".
+	if hasNorm("Permission is hereby granted, free of charge") && !hasNorm("obtaining a copy of the Font Software") {
 		found = append(found, "MIT")
 	}
 	if hasNorm("Redistribution and use in source and binary forms") {
@@ -286,6 +307,9 @@ func identify(texts [][]byte) string {
 	if hasNorm("CC0 1.0 Universal") {
 		found = append(found, "CC0-1.0")
 	}
+	if hasNorm("SIL Open Font License") && hasNorm("Version 1.1") {
+		found = append(found, "OFL-1.1")
+	}
 	if len(found) == 0 {
 		return ""
 	}
@@ -295,10 +319,13 @@ func identify(texts [][]byte) string {
 func licenseIndex(list []*Component) []byte {
 	var b bytes.Buffer
 	b.WriteString("# Licenses\n\n")
-	b.WriteString("Every component linked into this package's programs, as recorded in their Go build information, and its license files. The terms column names the license texts found in those files; the files themselves are authoritative. See github.com/gizlet/tailscale/NOTICE.md for the sources.\n\n")
+	b.WriteString("Every component linked into this package's programs, as recorded in their Go build information and, for the settings program, in its crates' Cargo metadata and its toolchain, the fonts it ships, and their license files. The terms column names the license texts found in those files; the files themselves are authoritative. See github.com/gizlet/tailscale/NOTICE.md for the sources.\n\n")
 	b.WriteString("| Component | Version | License terms | Used by | Files |\n| --- | --- | --- | --- | --- |\n")
 	for _, c := range list {
 		name := c.Path
+		if c.Version == "" {
+			c.Version = "-"
+		}
 		if name == "go" {
 			name = "Go standard library and runtime"
 		}

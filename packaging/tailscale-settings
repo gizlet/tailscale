@@ -1,3 +1,0 @@
-#!/bin/sh
-# The service's settings page in the launcher (show, set ID VALUE, press ID).
-exec "$(dirname "$(readlink -f "$0")")/tailscale-service" settings "$@"

@@ -194,6 +194,35 @@ func writeZip(out, stage string, files []stageFile) error {
 }
 
 // checkELF checks that data is a static Linux executable for target's architecture.
+// runtimeLibraries are the libraries a program run through Gizlet runtime 1's
+// gizlet-run may need: its glibc. Others, such as raylib, it loads itself.
+var runtimeLibraries = map[string]bool{"libc.so.6": true, "libm.so.6": true, "libdl.so.2": true, "libpthread.so.0": true, "librt.so.1": true, "ld-linux-aarch64.so.1": true}
+
+// checkRuntimeELF checks a dynamically linked executable for target that
+// needs nothing but glibc.
+func checkRuntimeELF(data []byte, target string) error {
+	if err := checkELF(data, target); err == nil {
+		return fmt.Errorf("is statically linked; it runs through gizlet-run against glibc")
+	} else if !strings.Contains(err.Error(), "dynamically linked") {
+		return err
+	}
+	f, err := elf.NewFile(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	needed, err := f.ImportedLibraries()
+	if err != nil {
+		return err
+	}
+	for _, lib := range needed {
+		if !runtimeLibraries[lib] {
+			return fmt.Errorf("needs %s, which Gizlet runtime 1 does not provide as a system library", lib)
+		}
+	}
+	return nil
+}
+
 func checkELF(data []byte, target string) error {
 	arch, _, _ := strings.Cut(target, "-")
 	machine, ok := elfMachines[arch]
