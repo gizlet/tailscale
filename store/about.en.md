@@ -14,6 +14,6 @@ Tailscale connects your devices into a private network, your *tailnet*, wherever
 2. Open **Services → Tailscale**, choose **Open settings** and press **Sign in**.
 3. Scan the code with your phone and sign in to your Tailscale account. The settings then show the handheld's Tailscale address. Press B to go back.
 
-From another device on your tailnet, `ssh root@<device name>` reaches the handheld while SSH is on in **Settings**, or with **Tailscale SSH** on. The settings need Gizlet OS 0.4.28 or newer; on older releases sign in over SSH as the [guide](https://github.com/gizlet/tailscale#readme) shows, which also covers auth keys, the command line and uninstalling.
+From another device on your tailnet, `ssh root@<device name>` reaches the handheld while SSH is on in **Settings**, or with **Tailscale SSH** on. The settings need Gizlet OS 0.4.30 or newer; on older releases sign in over SSH as the [guide](https://github.com/gizlet/tailscale#readme) shows, which also covers auth keys, the command line and uninstalling.
 
 This is an unofficial build of the open-source [Tailscale](https://github.com/tailscale/tailscale) client, not made or supported by Tailscale Inc.
