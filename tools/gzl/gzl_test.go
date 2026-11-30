@@ -169,6 +169,9 @@ func TestLoadSpec(t *testing.T) {
 	if spec.ID != "io.gizlet.tailscale" || spec.Kind != "service" || len(spec.Packages) != 1 || spec.Packages[0].Entry != "bin/tailscale-service" {
 		t.Errorf("gizlet.toml: %+v", spec)
 	}
+	if len(spec.Subcategories) != 1 || spec.Subcategories[0] != "network" {
+		t.Errorf("gizlet.toml subcategories: %v", spec.Subcategories)
+	}
 	for name, text := range map[string]string{
 		"unknown key":      testSpec + "colour = \"#ffffff\"\n",
 		"service category": strings.Replace(testSpec, `kind = "service"`, "kind = \"service\"\ncategory = \"app\"", 1),
