@@ -9,7 +9,7 @@ It is an unofficial build, not made or supported by Tailscale Inc. Store page: [
 | Gizlet ID | `io.gizlet.tailscale`, kind `service` (manifest schema 2) |
 | Package | `io.gizlet.tailscale-<version>-aarch64-unknown-linux-gnu-lite.gzl` |
 | Contains | Tailscale 1.104.7 (pinned in [upstream.env](upstream.env)), static ARM64 |
-| Needs | Gizlet OS 0.4.0 or newer, which installs services; 0.4.28 or newer for the settings page in Services |
+| Needs | Gizlet OS 0.4.0 or newer, which installs services; 0.4.30 or newer for the settings page in Services |
 | Platforms | Gizlet OS only: a service runs under its systemd. On Windows and macOS, use Tailscale's own app |
 
 ## Installing
@@ -38,7 +38,7 @@ The launcher's **Services → Tailscale** page has the same **Running** and **St
 
 ## The settings page
 
-On Gizlet OS 0.4.28 or newer, open **Services → Tailscale** and press **Open settings**. The launcher hands the screen to the package's settings program, `bin/tailscale-settings`, which shows Tailscale's own page in English or Chinese as the launcher is set. Use the D-pad and A; B goes back to the launcher (so does FN). Every Gizlet service provides such a program; Tailscale 0.2 and earlier do not, so newer Gizlet OS asks to update them.
+On Gizlet OS 0.4.30 or newer, open **Services → Tailscale** and press **Open settings**. The launcher hands the screen to the package's settings program, `bin/tailscale-settings`, which shows Tailscale's own page in English or Chinese as the launcher is set. Use the D-pad and A; B goes back to the launcher (so does FN). Every Gizlet service provides such a program; Tailscale 0.2 and earlier do not, so newer Gizlet OS asks to update them.
 
 | Row | Does |
 | --- | --- |
