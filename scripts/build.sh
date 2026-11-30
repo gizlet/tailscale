@@ -72,8 +72,9 @@ cp packaging/tailscale "$stage/bin/tailscale"
 # where the repository or the cache is.
 (
 	cd settings
+	# Separated by the unit separator, as CARGO_ENCODED_RUSTFLAGS reads them, so paths may hold spaces.
 	CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="$root/scripts/zig-cc" \
-		RUSTFLAGS="--remap-path-prefix=$root=/src --remap-path-prefix=$CARGO_HOME=/cargo --remap-path-prefix=$rustroot=/rust" \
+		CARGO_ENCODED_RUSTFLAGS=$(printf '%s\037%s\037%s' "--remap-path-prefix=$root=/src" "--remap-path-prefix=$CARGO_HOME=/cargo" "--remap-path-prefix=$rustroot=/rust") \
 		cargo build --quiet --release --locked --target "$rust_target" --target-dir "$cargo_target"
 	cargo metadata --quiet --locked --format-version 1 --filter-platform "$rust_target" >"$work/cargo-metadata.json"
 )
