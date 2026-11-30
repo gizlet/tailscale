@@ -31,6 +31,8 @@ type Spec struct {
 	About        map[string]string `toml:"about"`
 	Controls     []map[string]any  `toml:"controls"`
 	Packages     []Package         `toml:"packages"`
+
+	Subcategories []string `toml:"subcategories"`
 }
 
 type Package struct {

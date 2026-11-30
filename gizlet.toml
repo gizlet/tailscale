@@ -1,9 +1,9 @@
 id = "io.gizlet.tailscale"
 name = "Tailscale"
-version = "0.1.0"
+version = "0.1.1"
 kind = "service"
 description = "Join your handheld to your own tailnet with the open-source Tailscale client, running in the background."
-tags = ["network", "vpn", "remote-access", "ssh"]
+subcategories = ["network"]
 color = "#3d3a8c"
 license = "BSD-3-Clause"
 runtime = 1
