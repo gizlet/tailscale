@@ -4,9 +4,11 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -198,6 +200,7 @@ func TestIdentify(t *testing.T) {
 		"Permission to use, copy, modify, and/or distribute this software for any purpose":   "ISC",
 		"GNU GENERAL PUBLIC LICENSE Version 2. Permission is hereby granted, free of charge": "",
 		"All rights reserved.": "",
+		"SIL OPEN FONT LICENSE Version 1.1 ... Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software": "OFL-1.1",
 	} {
 		if got := identify([][]byte{[]byte(text)}); got != want {
 			t.Errorf("identify(%.40q) = %q, want %q", text, got, want)
@@ -253,7 +256,7 @@ func TestCollectLicensesIncludesBundledCode(t *testing.T) {
 	stage := filepath.Join(root, "stage")
 	list, err := collectLicenses(stage, map[string]*debug.BuildInfo{"prog": bi}, licenseSources{
 		goroot: goroot, modcache: modcache, modules: map[string]string{"example.com/main": main},
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +287,53 @@ func TestCollectLicensesIncludesBundledCode(t *testing.T) {
 	writeFile(t, filepath.Join(dep, "zstd/internal/xxhash/LICENSE.txt"), []byte("GNU General Public License"), 0o644)
 	if _, err := collectLicenses(filepath.Join(root, "stage2"), map[string]*debug.BuildInfo{"prog": bi}, licenseSources{
 		goroot: goroot, modcache: modcache, modules: map[string]string{"example.com/main": main},
-	}); err == nil {
+	}, nil); err == nil {
 		t.Error("bundled code under unreviewed terms was accepted")
+	}
+}
+
+func TestCratesFollowNormalDependencies(t *testing.T) {
+	dir := t.TempDir()
+	registry := "registry+https://github.com/rust-lang/crates.io-index"
+	for _, name := range []string{"linked", "deep", "builder", "tester"} {
+		writeFile(t, filepath.Join(dir, name, "Cargo.toml"), []byte("[package]"), 0o644)
+		writeFile(t, filepath.Join(dir, name, "LICENSE-MIT"), []byte(mitText), 0o644)
+		writeFile(t, filepath.Join(dir, name, "tests", "LICENSE"), []byte("GNU General Public License"), 0o644)
+	}
+	meta := &cargoMetadata{}
+	for _, name := range []string{"linked", "deep", "builder", "tester"} {
+		meta.Packages = append(meta.Packages, struct {
+			ID           string `json:"id"`
+			Name         string `json:"name"`
+			Version      string `json:"version"`
+			ManifestPath string `json:"manifest_path"`
+			Source       *string
+		}{ID: name, Name: name, Version: "1.0.0", ManifestPath: filepath.Join(dir, name, "Cargo.toml"), Source: &registry})
+	}
+	if err := json.Unmarshal([]byte(`{"root": "root", "nodes": [
+		{"id": "root", "deps": [
+			{"pkg": "linked", "dep_kinds": [{"kind": null}]},
+			{"pkg": "builder", "dep_kinds": [{"kind": "build"}]},
+			{"pkg": "tester", "dep_kinds": [{"kind": "dev"}]}]},
+		{"id": "linked", "deps": [{"pkg": "deep", "dep_kinds": [{"kind": "build"}, {"kind": null}]}]}]}`), &meta.Resolve); err != nil {
+		t.Fatal(err)
+	}
+	list, err := crates(meta, "settings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range list {
+		var files []string
+		for name := range c.files {
+			files = append(files, name)
+		}
+		got = append(got, c.Path+" "+c.Dir+" "+strings.Join(files, ","))
+	}
+	want := []string{"crates.io/linked licenses/crates/linked/1.0.0 LICENSE-MIT", "crates.io/deep licenses/crates/deep/1.0.0 LICENSE-MIT"}
+	sort.Strings(got)
+	sort.Strings(want)
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("crates =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

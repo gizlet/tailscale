@@ -5,7 +5,8 @@
 # unpacked under services/<id>, started by a systemd unit like the one
 # `gizlet install` writes, with GIZLET_STATE_DIR and a RuntimeDirectory under
 # /run/gizlet-services. Checks that it starts, that bin/tailscale reaches it,
-# that the launcher's settings program changes prefs and gets a sign-in code, and
+# that the settings helper changes prefs and gets a sign-in code, that the
+# settings program starts with glibc alone, and
 # that it gets a sign-in URL from the Tailscale control server (which is never
 # opened, so nothing joins a tailnet), that a stop shuts tailscaled down
 # cleanly, that its state survives a restart, and that it leaves no network
@@ -120,10 +121,14 @@ until [ "$("$install/bin/tailscale" status --json | jq -r .BackendState)" = Need
 done
 echo "BackendState: NeedsLogin"
 
-step "settings page, as the launcher runs it"
+step "settings helper and program"
 settings() {
-	(cd "$install" && env GIZLET_SERVICE_ID=$id GIZLET_SERVICE_DIR="$install" GIZLET_STATE_DIR="$state" GIZLET_RUNTIME_DIR="$runtime" GIZLET_LANG=en "$install/bin/tailscale-settings" "$@")
+	(cd "$install" && env GIZLET_SERVICE_ID=$id GIZLET_SERVICE_DIR="$install" GIZLET_STATE_DIR="$state" GIZLET_RUNTIME_DIR="$runtime" GIZLET_LANG=en "$install/bin/tailscale-service" settings "$@")
 }
+# The settings program itself needs a display and Gizlet runtime 1's raylib;
+# here it must start with this system's glibc and say that raylib is missing.
+out=$(cd "$install" && env GIZLET_SERVICE_DIR="$install" "$install/bin/tailscale-settings" 2>&1) && fail "tailscale-settings ran without raylib"
+case $out in *"cannot load libraylib.so.600"*) ;; *) fail "tailscale-settings: $out" ;; esac
 settings show | jq -e '.rows | any(.id == "login") and any(.id == "ssh" and .value == false)' >/dev/null || fail "the signed-out page has no Sign in"
 settings set ssh true
 settings set hostname smoke-test

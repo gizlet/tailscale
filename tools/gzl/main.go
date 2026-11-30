@@ -46,7 +46,22 @@ func main() {
 		modcache := fs.String("modcache", "", "GOMODCACHE holding the binaries' modules")
 		modules := moduleDirs{}
 		fs.Var(modules, "module", "PATH=DIR: the source folder of a main module")
+		native := nativeSources{}
+		fs.StringVar(&native.program, "native-program", "", "the settings program's name; with the flags below, adds its crates, toolchain parts and fonts")
+		fs.StringVar(&native.metadata, "cargo-metadata", "", "cargo metadata of the settings program's crate")
+		fs.StringVar(&native.rustVersion, "rust-version", "", "the Rust toolchain's version")
+		fs.StringVar(&native.rustDocs, "rust-docs", "", "the Rust toolchain's share/doc/rust")
+		fs.StringVar(&native.zig, "zig", "", "the zig installation that linked the program")
+		fs.StringVar(&native.zigVersion, "zig-version", "", "zig's version")
+		fs.StringVar(&native.fonts, "fonts", "", "the folder of font folders the program ships")
 		fs.Parse(os.Args[2:])
+		var nativePtr *nativeSources
+		if native.program != "" {
+			if native.metadata == "" || native.rustVersion == "" || native.rustDocs == "" || native.zig == "" || native.zigVersion == "" || native.fonts == "" {
+				usage()
+			}
+			nativePtr = &native
+		}
 		if *out == "" || *goroot == "" || *modcache == "" || fs.NArg() == 0 || filepath.Base(*out) != "licenses" {
 			usage()
 		}
@@ -59,7 +74,7 @@ func main() {
 			binaries[filepath.Base(file)] = bi
 		}
 		var list []*Component
-		list, err = collectLicenses(filepath.Dir(*out), binaries, licenseSources{goroot: *goroot, modcache: *modcache, modules: modules})
+		list, err = collectLicenses(filepath.Dir(*out), binaries, licenseSources{goroot: *goroot, modcache: *modcache, modules: modules}, nativePtr)
 		if err == nil {
 			fmt.Printf("licenses: %d components\n", len(list))
 		}

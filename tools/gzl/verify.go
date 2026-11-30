@@ -146,9 +146,20 @@ func verify(specPath string, upstream Upstream, file string) error {
 		}
 		binaries[filepath.Base(name)] = bi
 	}
-	for _, name := range []string{"bin/tailscale", manifest.Settings} {
-		if script, ok := contents[name]; !ok || modes[name]&0o111 == 0 || !bytes.HasPrefix(script, []byte("#!/bin/sh\n")) {
-			return fmt.Errorf("%s is missing, not executable or not a shell script", name)
+	if cli, ok := contents["bin/tailscale"]; !ok || modes["bin/tailscale"]&0o111 == 0 || !bytes.HasPrefix(cli, []byte("#!/bin/sh\n")) {
+		return fmt.Errorf("bin/tailscale is missing, not executable or not a shell script")
+	}
+	if manifest.Settings != "bin/tailscale-settings" {
+		return fmt.Errorf("the settings program is %q, not bin/tailscale-settings", manifest.Settings)
+	}
+	if data, ok := contents[manifest.Settings]; !ok || modes[manifest.Settings]&0o111 == 0 {
+		return fmt.Errorf("%s is missing or not executable", manifest.Settings)
+	} else if err := checkRuntimeELF(data, manifest.Target); err != nil {
+		return fmt.Errorf("%s: %w", manifest.Settings, err)
+	}
+	for _, font := range []string{"Inter-Regular.ttf", "Inter-SemiBold.ttf", "DroidSansFallbackFull.ttf"} {
+		if _, ok := contents["share/tailscale-settings/"+font]; !ok {
+			return fmt.Errorf("the settings program's font %s is missing", font)
 		}
 	}
 	if err := verifyTailscaled(binaries["tailscaled"], contents["bin/tailscaled"], upstream); err != nil {
@@ -182,10 +193,40 @@ func verify(specPath string, upstream Upstream, file string) error {
 			return fmt.Errorf("no license file for %s@%s in %s", c.Path, c.Version, c.Dir)
 		}
 	}
-	for _, name := range []string{"licenses/README.md", "licenses/go/LICENSE", "licenses/go/PATENTS", "licenses/github.com/gizlet/tailscale/LICENSE", "licenses/github.com/gizlet/tailscale/NOTICE.md"} {
+	for _, name := range []string{
+		"licenses/README.md", "licenses/go/LICENSE", "licenses/go/PATENTS", "licenses/github.com/gizlet/tailscale/LICENSE", "licenses/github.com/gizlet/tailscale/NOTICE.md",
+		"licenses/rust/LICENSE-MIT.txt", "licenses/rust/LICENSE-APACHE.txt", "licenses/zig/LICENSE", "licenses/zig/libunwind/LICENSE.TXT",
+		"licenses/fonts/Inter/LICENSE.txt", "licenses/fonts/DroidSansFallback/LICENSE.txt",
+	} {
 		if _, ok := contents[name]; !ok {
 			return fmt.Errorf("%s is missing", name)
 		}
+	}
+	return verifyIndex(string(contents["licenses/README.md"]), contents)
+}
+
+// verifyIndex checks that every file the license index names is in the
+// package, and that it lists the settings program's crates.
+func verifyIndex(index string, contents map[string][]byte) error {
+	crates := 0
+	for _, line := range strings.Split(index, "\n") {
+		cells := strings.Split(strings.Trim(line, "|"), "|")
+		if len(cells) != 5 || !strings.HasPrefix(line, "| ") || strings.TrimSpace(cells[0]) == "Component" || strings.HasPrefix(strings.TrimSpace(cells[0]), "---") {
+			continue
+		}
+		if strings.HasPrefix(strings.TrimSpace(cells[0]), "crates.io/") {
+			crates++
+		}
+		for _, f := range strings.Split(cells[4], ",") {
+			if f = strings.TrimSpace(f); f != "" {
+				if _, ok := contents["licenses/"+f]; !ok {
+					return fmt.Errorf("licenses/README.md names licenses/%s, which is not in the package", f)
+				}
+			}
+		}
+	}
+	if crates == 0 {
+		return fmt.Errorf("licenses/README.md lists none of the settings program's crates")
 	}
 	return nil
 }

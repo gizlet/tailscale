@@ -9,7 +9,7 @@ It is an unofficial build, not made or supported by Tailscale Inc. Store page: [
 | Gizlet ID | `io.gizlet.tailscale`, kind `service` (manifest schema 2) |
 | Package | `io.gizlet.tailscale-<version>-aarch64-unknown-linux-gnu-lite.gzl` |
 | Contains | Tailscale 1.104.7 (pinned in [upstream.env](upstream.env)), static ARM64 |
-| Needs | Gizlet OS 0.4.0 or newer, which installs services; 0.4.27 or newer for the settings page in Services |
+| Needs | Gizlet OS 0.4.0 or newer, which installs services; 0.4.28 or newer for the settings page in Services |
 | Platforms | Gizlet OS only: a service runs under its systemd. On Windows and macOS, use Tailscale's own app |
 
 ## Installing
@@ -18,7 +18,7 @@ On the handheld, connect to Wi-Fi, open the Store, switch to **Services** and in
 
 ```sh
 ssh root@gizlet-a1b2.local
-curl -fLo /tmp/tailscale.gzl https://dl.gizlet.io/github.com/gizlet/tailscale/v0.2.0/io.gizlet.tailscale-0.2.0-aarch64-unknown-linux-gnu-lite.gzl
+curl -fLo /tmp/tailscale.gzl https://dl.gizlet.io/github.com/gizlet/tailscale/v0.2.1/io.gizlet.tailscale-0.2.1-aarch64-unknown-linux-gnu-lite.gzl
 gizlet install /tmp/tailscale.gzl
 ```
 
@@ -34,16 +34,17 @@ gizlet install /tmp/tailscale.gzl
 | `gizlet service status io.gizlet.tailscale` | Shows whether it runs |
 | `gizlet service logs io.gizlet.tailscale [-f]` | Shows tailscaled's log |
 
-The launcher's **Services → Tailscale** page has the same **Running** and **Start at boot** switches, above [its settings](#the-settings-page). The service runs in the background as a system unit: it keeps running while games and apps have the screen and while the launcher restarts. Wi-Fi drops while the handheld sleeps, so it shows as offline in the tailnet until it wakes and Wi-Fi reconnects.
+The launcher's **Services → Tailscale** page has the same **Running** and **Start at boot** switches, below **Open settings** ([the settings page](#the-settings-page)). The service runs in the background as a system unit: it keeps running while games and apps have the screen and while the launcher restarts. Wi-Fi drops while the handheld sleeps, so it shows as offline in the tailnet until it wakes and Wi-Fi reconnects.
 
 ## The settings page
 
-On Gizlet OS 0.4.27 or newer, open **Services → Tailscale**. Below the launcher's **Running** and **Start at boot** switches, the package's settings program (`bin/tailscale-settings`) shows Tailscale's own page, in English or Chinese as the launcher is set:
+On Gizlet OS 0.4.28 or newer, open **Services → Tailscale** and press **Open settings**. The launcher hands the screen to the package's settings program, `bin/tailscale-settings`, which shows Tailscale's own page in English or Chinese as the launcher is set. Use the D-pad and A; B goes back to the launcher (so does FN). Every Gizlet service provides such a program; Tailscale 0.2 and earlier do not, so newer Gizlet OS asks to update them.
 
 | Row | Does |
 | --- | --- |
+| **Start Tailscale** | Shown while the service is stopped: starts it, as the launcher's **Running** switch does |
 | **Sign in** | Starts a sign-in and shows its link as a QR code. Scan it with your phone and sign in to your Tailscale account; the page updates once the handheld has joined. **Get a new sign-in code** asks for a fresh link |
-| **Sign in with an auth key** | Signs in with an auth key from your admin console, typed on the on-screen keyboard and hidden as you type |
+| **Sign in with an auth key** | Signs in with an auth key from your admin console, typed on the on-screen keyboard and hidden unless X shows it |
 | Account, Tailnet, Connection, Tailscale address, MagicDNS name | What the handheld is signed in as and how to reach it |
 | **Sign out** | Asks first, then removes the handheld from your tailnet |
 | **Connect to the tailnet** | Disconnects or reconnects without signing out (`tailscale up` / `down`) |
@@ -51,7 +52,11 @@ On Gizlet OS 0.4.27 or newer, open **Services → Tailscale**. Below the launche
 | **Block incoming connections** | Refuses connections from the tailnet (`--shields-up`) |
 | **Device name** | The handheld's name in the tailnet; empty follows the system's name (`--hostname`) |
 
-While Tailscale is stopped, the page says so: turn on **Running** first. The program talks to tailscaled's LocalAPI on the service's socket and follows the launcher's [service settings protocol](https://github.com/gizlet/os/blob/main/launcher/README.md#service-settings): `tailscale-settings show` prints the page as JSON, and `set ID VALUE` and `press ID` change it. [Settings](cmd/tailscale-service/settings.go)
+On the keyboard, A types the focused key, B deletes, Y adds a space and Start finishes; a USB keyboard types directly.
+
+The program is Rust and draws with Gizlet runtime 1's raylib, which it loads when it starts, at 640×480 in the launcher's style. It reads the page from `tailscale-service settings show`, which asks tailscaled's LocalAPI on the service's socket and prints the rows as JSON, and changes it with `settings set ID VALUE` and `settings press ID`; each command finishes within 16 seconds. [Program](settings/src/main.rs) · [Helper](cmd/tailscale-service/settings.go)
+
+To try it on a Mac or Linux desktop, build a desktop raylib 6.0 shared library and run it against a tailscaled you start yourself, with `GIZLET_RAYLIB` naming the library, `GIZLET_SERVICE_DIR` a folder with `bin/tailscale-service` and the fonts in `share/tailscale-settings`, and `GIZLET_RUNTIME_DIR` the folder of tailscaled's socket: `cd settings && cargo run`. `TAILSCALE_SETTINGS_SCRIPT` drives it for screenshots (see [main.rs](settings/src/main.rs)).
 
 ## Signing in from the command line
 
@@ -88,7 +93,7 @@ gizlet uninstall io.gizlet.tailscale
 
 | Path | Holds |
 | --- | --- |
-| `/opt/gizlet/services/io.gizlet.tailscale/` | The package: `bin/tailscale-service` (the entry), `bin/tailscaled` (daemon and CLI), `bin/tailscale` (CLI wrapper), `bin/tailscale-settings` (the settings page), `licenses/` |
+| `/opt/gizlet/services/io.gizlet.tailscale/` | The package: `bin/tailscale-service` (the entry), `bin/tailscaled` (daemon and CLI), `bin/tailscale` (CLI wrapper), `bin/tailscale-settings` (the settings program) with its fonts in `share/tailscale-settings/`, `licenses/` |
 | `/opt/gizlet/service-data/io.gizlet.tailscale/` | Its state (`GIZLET_STATE_DIR`): `tailscaled.state` with the node and machine keys, buffered logs, Taildrop files |
 | `/run/gizlet-services/io.gizlet.tailscale/tailscaled.sock` | The LocalAPI socket, in `GIZLET_RUNTIME_DIR`, gone when the service stops |
 
@@ -96,21 +101,21 @@ gizlet uninstall io.gizlet.tailscale
 
 ## Building
 
-Run on Linux or macOS with `sh`, `curl`, `git` and `tar`:
+Run on Linux or macOS with `sh`, `curl`, `git` and `tar` (with xz):
 
 ```sh
 ./scripts/dev.sh package           # dist/io.gizlet.tailscale-<version>-aarch64-unknown-linux-gnu-lite.gzl
-./scripts/dev.sh test              # gofmt, go vet, unit tests, verification of dist/*.gzl
+./scripts/dev.sh test              # gofmt, go vet, Go and Rust unit tests, verification of dist/*.gzl
 sudo ./scripts/smoke-test.sh dist/*.gzl   # ARM64 Linux with systemd only
 ```
 
 `scripts/dev.sh` is the common Gizlet entry point over `scripts/build.sh` and `scripts/test.sh`; `build` is the same as `package`, and `run` explains that a service has no screen.
 
-`build.sh` downloads Go 1.27.4 and checks its SHA-256, fetches Tailscale's tag and checks that it is the pinned commit, and builds both programs static (`CGO_ENABLED=0`) with `-trimpath`. Go modules are checked against `go.sum` and Go's checksum database. `tools/gzl` writes `manifest.json` from [gizlet.toml](gizlet.toml), copies the license and notice files of every module in the programs' Go build information (failing on a missing or unrecognized license), writes `CHECKSUMS`, and zips everything in byte order with fixed timestamps and modes. The same commit therefore builds the same package byte for byte on any host; CI builds it twice, once with an empty build cache, and compares. Downloads are cached in `.cache` (`GIZLET_CACHE` moves it).
+`build.sh` downloads Go 1.27.4, Rust 1.100.0 (rustc, cargo and the standard libraries for the host and the device) and zig 0.17.1 and checks their SHA-256 against [upstream.env](upstream.env), fetches Tailscale's tag and checks that it is the pinned commit, and builds both Go programs static (`CGO_ENABLED=0`) with `-trimpath`. Go modules are checked against `go.sum` and Go's checksum database, crates against `settings/Cargo.lock`. The settings program is built for `aarch64-unknown-linux-gnu`, linked by zig against glibc 2.36 ([scripts/zig-cc](scripts/zig-cc)), with source paths remapped. `tools/gzl` writes `manifest.json` from [gizlet.toml](gizlet.toml), copies the license and notice files of every module in the Go programs' build information, of every crate the settings program links (from `cargo metadata`), of Rust's standard library, of zig's compiler-rt and libunwind and of the fonts (failing on a missing or unrecognized license), writes `CHECKSUMS`, and zips everything in byte order with fixed timestamps and modes. The same commit therefore builds the same package byte for byte; CI builds it twice, once with empty build caches, and compares. Downloads are cached in `.cache` (`GIZLET_CACHE` moves it).
 
-`test.sh` verifies a package as the Store and device read it, and that `bin/tailscaled` is the pinned tag and commit, built with the pinned Go for linux/arm64 with the expected tags, and that every linked component has its license files. `smoke-test.sh` installs the package under a systemd unit like the one Gizlet OS writes and checks that it starts, that the CLI reaches it, that the settings program changes prefs and gets a sign-in code, that it gets a sign-in link from Tailscale's control server (never opened), that a stop is clean and leaves no process, socket, network change or file outside its state, and that the state survives a restart.
+`test.sh` verifies a package as the Store and device read it, and that `bin/tailscaled` is the pinned tag and commit, built with the pinned Go for linux/arm64 with the expected tags, that the settings program is an ARM64 executable needing only glibc, with its fonts, and that every component has its license files. `smoke-test.sh` installs the package under a systemd unit like the one Gizlet OS writes and checks that it starts, that the CLI reaches it, that the settings program changes prefs and gets a sign-in code, that it gets a sign-in link from Tailscale's control server (never opened), that a stop is clean and leaves no process, socket, network change or file outside its state, and that the state survives a restart.
 
-To update Tailscale, change the version, commit and, if its `go.mod` asks for a newer Go, the Go version and checksums in `upstream.env`, update the version in `NOTICE.md`, and bump `version` in `gizlet.toml`.
+To update Rust or zig, change their versions and checksums in `upstream.env` and the versions in `NOTICE.md`. To update Tailscale, change the version, commit and, if its `go.mod` asks for a newer Go, the Go version and checksums in `upstream.env`, update the version in `NOTICE.md`, and bump `version` in `gizlet.toml`.
 
 ## Releasing
 
@@ -121,10 +126,11 @@ Pull requests run `CI` (build, rebuild and compare, tests, systemd smoke test on
 | Path | Role |
 | --- | --- |
 | [gizlet.toml](gizlet.toml) | The Store description and package declaration |
-| [upstream.env](upstream.env) | Pinned Tailscale and Go |
+| [upstream.env](upstream.env) | Pinned Tailscale, Go, Rust and zig |
 | [cmd/tailscale-service](cmd/tailscale-service/main.go) | The service entry and CLI connection |
-| [settings.go](cmd/tailscale-service/settings.go) | The settings page in the launcher |
-| [packaging](packaging) | The CLI and settings wrappers |
+| [settings.go](cmd/tailscale-service/settings.go) | The settings helper: reads and changes tailscaled's state for the settings program |
+| [settings](settings/src/main.rs) | The settings program the launcher opens, with its fonts |
+| [packaging](packaging) | The CLI wrapper |
 | [AGENTS.md](AGENTS.md) | Rules for coding agents |
 | [tools/gzl](tools/gzl) | Manifest, licenses, packing and verification |
 | [scripts](scripts) | Build, test and smoke test |
