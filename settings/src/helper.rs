@@ -1,5 +1,5 @@
-//! Runs `tailscale-service settings ...`, the package's Go program that
-//! talks to tailscaled's LocalAPI, on a worker thread.
+//! Runs the package's helper (`HELPER settings ...`, for Tailscale its Go
+//! program that talks to tailscaled's LocalAPI) on a worker thread.
 
 use crate::page::{Action, Page};
 use std::io::Read;
@@ -22,10 +22,11 @@ pub struct Done {
 /// its own path names the loader, not the package).
 pub fn helper_path() -> PathBuf {
     if let Some(dir) = std::env::var_os("GIZLET_SERVICE_DIR").filter(|d| !d.is_empty()) {
-        return Path::new(&dir).join("bin/tailscale-service");
+        return Path::new(&dir).join(crate::HELPER);
     }
     let arg0 = std::env::args_os().next().map(PathBuf::from).unwrap_or_default();
-    arg0.parent().unwrap_or(Path::new(".")).join("tailscale-service")
+    let name = Path::new(crate::HELPER).file_name().unwrap_or_default();
+    arg0.parent().unwrap_or(Path::new(".")).join(name)
 }
 
 fn run(helper: &Path, args: &[&str]) -> Result<String, String> {
@@ -57,7 +58,7 @@ fn run(helper: &Path, args: &[&str]) -> Result<String, String> {
             Ok(None) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("Tailscale did not answer in time".into());
+                return Err("the settings helper did not answer in time".into());
             }
             Err(e) => return Err(e.to_string()),
         }

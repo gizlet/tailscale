@@ -46,7 +46,7 @@ impl T {
             T::Back => ("Back", "返回"),
             T::Select => ("Select", "选择"),
             T::Close => ("Close", "关闭"),
-            T::Reading => ("Reading Tailscale's settings", "正在读取 Tailscale 设置"),
+            T::Reading => ("Reading the settings", "正在读取设置"),
             T::Unreadable => ("Can't read the settings", "无法读取设置"),
             T::Failed => ("Failed: ", "失败："),
             T::Space => ("Space", "空格"),
@@ -316,7 +316,7 @@ impl App {
 
     pub fn draw(&mut self, p: &mut Painter, swapped: bool) {
         p.background();
-        p.text_mid("Tailscale", MARGIN, TOP_H / 2.0 + 2.0, 34.0, Weight::Bold, pal::TEXT);
+        p.text_mid(crate::TITLE, MARGIN, TOP_H / 2.0 + 2.0, 34.0, Weight::Bold, pal::TEXT);
         let mut hints: Vec<(&str, &str)> = vec![("B", self.t(T::Exit))];
         if self.rows().get(self.focus).is_some_and(|r| matches!(r, Row::Toggle { .. } | Row::Button { .. } | Row::Text { .. })) {
             hints.push(("A", self.t(T::Select)));

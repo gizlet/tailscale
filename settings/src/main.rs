@@ -26,6 +26,13 @@ mod page;
 mod rl;
 
 use input::Button;
+
+/// The page's title.
+pub const TITLE: &str = "Tailscale";
+/// The helper in the package that reads and changes the settings: `HELPER settings show|set|press`.
+pub const HELPER: &str = "bin/tailscale-service";
+/// The folder in the package holding the fonts.
+pub const RESOURCES: &str = "share/tailscale-settings";
 use std::collections::VecDeque;
 use std::path::PathBuf;
 
@@ -65,8 +72,8 @@ fn script() -> Result<VecDeque<Step>, String> {
 
 fn resources() -> PathBuf {
     match std::env::var_os("GIZLET_SERVICE_DIR").filter(|d| !d.is_empty()) {
-        Some(dir) => PathBuf::from(dir).join("share/tailscale-settings"),
-        None => PathBuf::from("share/tailscale-settings"),
+        Some(dir) => PathBuf::from(dir).join(RESOURCES),
+        None => PathBuf::from(RESOURCES),
     }
 }
 
@@ -99,7 +106,8 @@ fn main() {
         }
         (rl.SetConfigFlags)(flags);
         let (w, h) = if kms { (0, 0) } else { window_size() };
-        (rl.InitWindow)(w, h, c"Tailscale".as_ptr());
+        let title = std::ffi::CString::new(TITLE).unwrap_or_default();
+        (rl.InitWindow)(w, h, title.as_ptr());
         if !(rl.IsWindowReady)() {
             fail("the display could not be opened".into());
         }
