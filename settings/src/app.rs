@@ -206,10 +206,6 @@ impl App {
             }
             return;
         }
-        if c.pressed(Button::B) {
-            self.quit = true;
-            return;
-        }
         let rows = self.rows();
         let up = (0..self.focus.min(rows.len())).rev().find(|&i| rows[i].focusable());
         let down = (self.focus + 1..rows.len()).find(|&i| rows[i].focusable());
@@ -317,7 +313,7 @@ impl App {
     pub fn draw(&mut self, p: &mut Painter, swapped: bool) {
         p.background();
         p.text_mid(crate::TITLE, MARGIN, TOP_H / 2.0 + 2.0, 34.0, Weight::Bold, pal::TEXT);
-        let mut hints: Vec<(&str, &str)> = vec![("B", self.t(T::Exit))];
+        let mut hints: Vec<(&str, &str)> = vec![("Fn", self.t(T::Exit))];
         if self.rows().get(self.focus).is_some_and(|r| matches!(r, Row::Toggle { .. } | Row::Button { .. } | Row::Text { .. })) {
             hints.push(("A", self.t(T::Select)));
         }

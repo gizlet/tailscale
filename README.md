@@ -18,7 +18,7 @@ On the handheld, connect to Wi-Fi, open the Store, switch to **Services** and in
 
 ```sh
 ssh root@gizlet-a1b2.local
-curl -fLo /tmp/tailscale.gzl https://dl.gizlet.io/github.com/gizlet/tailscale/v0.2.1/io.gizlet.tailscale-0.2.1-aarch64-unknown-linux-gnu-lite.gzl
+curl -fLo /tmp/tailscale.gzl https://dl.gizlet.io/github.com/gizlet/tailscale/v0.3.1/io.gizlet.tailscale-0.3.1-aarch64-unknown-linux-gnu-lite.gzl
 gizlet install /tmp/tailscale.gzl
 ```
 
@@ -38,7 +38,7 @@ The launcher's **Services → Tailscale** page has the same **Running** and **St
 
 ## The settings page
 
-On Gizlet OS 0.4.30 or newer, open **Services → Tailscale** and press **Open settings**. The launcher hands the screen to the package's settings program, `bin/tailscale-settings`, which shows Tailscale's own page in English or Chinese as the launcher is set. Use the D-pad and A; B goes back to the launcher (so does FN). Every Gizlet service provides such a program; Tailscale 0.2 and earlier do not, so newer Gizlet OS asks to update them.
+On Gizlet OS 0.4.30 or newer, open **Services → Tailscale** and press **Open settings**. The launcher hands the screen to the package's settings program, `bin/tailscale-settings`, which shows Tailscale's own page in English or Chinese. Use the D-pad and A to navigate, B to cancel, and Fn to leave. Tailscale 0.2 and earlier need an update to open settings on newer Gizlet OS releases.
 
 | Row | Does |
 | --- | --- |

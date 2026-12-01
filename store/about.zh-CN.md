@@ -12,7 +12,7 @@ Tailscale 把你的设备连成一个私有网络（tailnet），无论它们在
 
 1. 让掌机连上 Wi-Fi，在商店的 **服务** 中安装 Tailscale。
 2. 打开 **服务 → Tailscale**，选择 **打开设置**，按 **登录**。
-3. 用手机扫描二维码并登录你的 Tailscale 账号。之后设置里会显示掌机的 Tailscale 地址。按 B 返回。
+3. 用手机扫描二维码并登录你的 Tailscale 账号。之后设置里会显示掌机的 Tailscale 地址。按 Fn 退出设置。
 
 在 tailnet 中的其他设备上，用 `ssh root@<设备名称>` 即可连接掌机（需在 **设置** 中打开 SSH，或打开 **Tailscale SSH**）。设置需要 Gizlet OS 0.4.30 或更新版本；在旧版本上，请按[使用指南](https://github.com/gizlet/tailscale#readme)通过 SSH 登录，指南还介绍了 Auth Key、命令行和卸载。
 
