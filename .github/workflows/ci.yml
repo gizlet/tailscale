@@ -66,6 +66,8 @@ jobs:
         with:
           ref: ${{ needs.start.outputs.head_sha || github.sha }}
           persist-credentials: false
+      - name: Install raylib build and preview dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y cmake libclang-dev xorg-dev libgl1-mesa-dev squashfs-tools xvfb xauth
       - name: Build the package
         run: ./scripts/dev.sh package
       - name: Rebuild from scratch and compare
