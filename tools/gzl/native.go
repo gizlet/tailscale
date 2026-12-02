@@ -103,7 +103,8 @@ func crates(meta *cargoMetadata, program string) ([]nativeComponent, error) {
 		}
 		if p.Name == "rayui" {
 			c.Path = "github.com/gizlet/rayui"
-			for font, license := range map[string]string{"Inter": "Inter-OFL.txt", "SpaceGrotesk": "SpaceGrotesk-OFL.txt", "DroidSansFallback": "DroidSansFallback-LICENSE.txt"} {
+			for _, item := range [][2]string{{"Inter", "Inter-OFL.txt"}, {"SpaceGrotesk", "SpaceGrotesk-OFL.txt"}, {"DroidSansFallback", "DroidSansFallback-LICENSE.txt"}} {
+				font, license := item[0], item[1]
 				list = append(list, nativeComponent{
 					&Component{Path: "font " + font, Dir: "licenses/fonts/" + font, UsedBy: []string{program}},
 					map[string]string{"LICENSE.txt": filepath.Join(dir, "fonts", license)},

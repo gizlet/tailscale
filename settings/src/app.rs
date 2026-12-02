@@ -247,7 +247,7 @@ impl App for Settings {
                         tr("Hide", "隐藏")
                     };
                     keyboard.title = format!("{}   ·   X {hint}", keyboard.title);
-                    Some(keyboard.view(Msg::Edit).on_secondary(Msg::Mask, hint))
+                    Some(secret_keyboard(&keyboard, hint))
                 } else {
                     Some(keyboard.view(Msg::Edit))
                 }
@@ -333,6 +333,56 @@ impl App for Settings {
         }
         changed
     }
+}
+
+fn secret_keyboard(keyboard: &Keyboard, hint: &str) -> Element<Msg> {
+    use rayui::element::{KeyFace, Widget};
+    use rayui::keyboard::Key;
+    let strings = Strings::current();
+    let mut contents = vec![
+        text(&keyboard.title).style(Type::Title),
+        field(&keyboard.text, "").masked(keyboard.masked).cursor(true),
+    ];
+    for (row_index, keys) in keyboard.rows().into_iter().enumerate() {
+        let mut cells = Vec::new();
+        for (col_index, key) in keys.into_iter().enumerate() {
+            let face = match key {
+                Key::Char(ch) => KeyFace::Text(ch.to_string()),
+                Key::Backspace => KeyFace::Icon(Icon::Backspace),
+                Key::Shift => KeyFace::Icon(if keyboard.shift { Icon::ShiftOn } else { Icon::Shift }),
+                Key::Symbols => KeyFace::Text(if keyboard.symbols { "ABC" } else { "#+=" }.into()),
+                Key::Space => KeyFace::Text(strings.space.into()),
+                Key::Done => KeyFace::Text(strings.done.into()),
+            };
+            let cell = Element::new(Widget::Key {
+                face,
+                accent: key == Key::Done,
+                active: key == Key::Shift && keyboard.shift,
+            })
+            .width(Size::Fill(key.width()))
+            .on_press(Msg::Edit(KeyboardMsg::Key(key)))
+            .on_secondary(Msg::Mask, hint)
+            .key((row_index, col_index));
+            cells.push(if row_index == 1 && col_index == 0 {
+                cell.autofocus()
+            } else {
+                cell
+            });
+        }
+        contents.push(row(cells).gap(8.0).fill_width());
+    }
+    let sheet = surface(contents).gap(12.0).pad(32.0).fill_width();
+    stack([
+        Element::new(Widget::Scrim).fill(),
+        column([sheet]).fill().justify(Justify::End),
+    ])
+    .fill()
+    .modal()
+    .appear()
+    .on_text(|input| Msg::Edit(KeyboardMsg::Text(input)))
+    .on_back_hint(Msg::Edit(KeyboardMsg::Back), strings.delete)
+    .on_tertiary(Msg::Edit(KeyboardMsg::Key(Key::Space)), strings.space)
+    .on_menu(Msg::Edit(KeyboardMsg::Key(Key::Done)), strings.done)
 }
 
 fn draw_qr(painter: &Painter, bounds: Rect, qr: &Qr) {
