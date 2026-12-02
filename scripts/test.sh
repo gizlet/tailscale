@@ -4,8 +4,8 @@
 # Checks formatting, vets and unit-tests this repository with the pinned Go,
 # unit-tests the settings program with the pinned Rust, then verifies each
 # built package: its manifest and CHECKSUMS, static ARM64 Go executables and
-# the settings program linked against glibc alone, the pinned Tailscale build,
-# its fonts, and a license file for every component in its programs.
+# the settings program linked against Runtime raylib, the pinned Tailscale build,
+# and a license file for every component in its programs.
 set -eu
 . "$(dirname "$0")/toolchain.sh"
 

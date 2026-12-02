@@ -195,11 +195,11 @@ func writeZip(out, stage string, files []stageFile) error {
 
 // checkELF checks that data is a static Linux executable for target's architecture.
 // runtimeLibraries are the libraries a program run through Gizlet runtime 1's
-// gizlet-run may need: its glibc. Others, such as raylib, it loads itself.
-var runtimeLibraries = map[string]bool{"libc.so.6": true, "libm.so.6": true, "libdl.so.2": true, "libpthread.so.0": true, "librt.so.1": true, "ld-linux-aarch64.so.1": true}
+// gizlet-run may need: glibc and the device raylib ABI.
+var runtimeLibraries = map[string]bool{"libc.so.6": true, "libm.so.6": true, "libdl.so.2": true, "libpthread.so.0": true, "librt.so.1": true, "ld-linux-aarch64.so.1": true, "libraylib.so.600": true}
 
 // checkRuntimeELF checks a dynamically linked executable for target that
-// needs nothing but glibc.
+// uses the device raylib ABI.
 func checkRuntimeELF(data []byte, target string) error {
 	if err := checkELF(data, target); err == nil {
 		return fmt.Errorf("is statically linked; it runs through gizlet-run against glibc")
@@ -215,10 +215,15 @@ func checkRuntimeELF(data []byte, target string) error {
 	if err != nil {
 		return err
 	}
+	raylib := false
 	for _, lib := range needed {
+		raylib = raylib || lib == "libraylib.so.600"
 		if !runtimeLibraries[lib] {
 			return fmt.Errorf("needs %s, which Gizlet runtime 1 does not provide as a system library", lib)
 		}
+	}
+	if !raylib {
+		return fmt.Errorf("missing runtime 1 libraylib.so.600 dependency")
 	}
 	return nil
 }

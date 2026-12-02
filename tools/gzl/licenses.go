@@ -307,6 +307,9 @@ func identify(texts [][]byte) string {
 	if hasNorm("CC0 1.0 Universal") {
 		found = append(found, "CC0-1.0")
 	}
+	if hasNorm("The origin of this software must not be misrepresented") && hasNorm("Altered source versions must be plainly marked") {
+		found = append(found, "Zlib")
+	}
 	if hasNorm("SIL Open Font License") && hasNorm("Version 1.1") {
 		found = append(found, "OFL-1.1")
 	}

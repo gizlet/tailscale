@@ -6,7 +6,7 @@
 # `gizlet install` writes, with GIZLET_STATE_DIR and a RuntimeDirectory under
 # /run/gizlet-services. Checks that it starts, that bin/tailscale reaches it,
 # that the settings helper changes prefs and gets a sign-in code, that the
-# settings program starts with glibc alone, and
+# settings program opens through the manifest entry against desktop raylib 6, and
 # that it gets a sign-in URL from the Tailscale control server (which is never
 # opened, so nothing joins a tailnet), that a stop shuts tailscaled down
 # cleanly, that its state survives a restart, and that it leaves no network
@@ -125,10 +125,16 @@ step "settings helper and program"
 settings() {
 	(cd "$install" && env GIZLET_SERVICE_ID=$id GIZLET_SERVICE_DIR="$install" GIZLET_STATE_DIR="$state" GIZLET_RUNTIME_DIR="$runtime" GIZLET_LANG=en "$install/bin/tailscale-service" settings "$@")
 }
-# The settings program itself needs a display and Gizlet runtime 1's raylib;
-# here it must start with this system's glibc and say that raylib is missing.
-out=$(cd "$install" && env GIZLET_SERVICE_DIR="$install" "$install/bin/tailscale-settings" 2>&1) && fail "tailscale-settings ran without raylib"
-case $out in *"cannot load libraylib.so.600"*) ;; *) fail "tailscale-settings: $out" ;; esac
+entry=$(jq -r .settings "$install/manifest.json")
+if [ -n "${SMOKE_RAYLIB_LIB:-}" ]; then
+	timeout 40 xvfb-run -a -s '-screen 0 640x480x24' env LD_LIBRARY_PATH="$SMOKE_RAYLIB_LIB" \
+		LD_BIND_NOW=1 GIZLET_SERVICE_DIR="$install" GIZLET_RUNTIME_DIR="$runtime" GIZLET_LANG=zh-CN \
+		RAYUI_SCRIPT="wait:30,shot:$work/settings.png,quit" "$install/$entry"
+	[ -s "$work/settings.png" ] || fail "the packaged settings entry did not draw a frame"
+else
+	readelf -d "$install/$entry" | grep -Fq 'Shared library: [libraylib.so.600]' || fail "settings Runtime raylib ABI"
+	echo "settings ELF checked; set SMOKE_RAYLIB_LIB to exercise its display"
+fi
 settings show | jq -e '.rows | any(.id == "login") and any(.id == "ssh" and .value == false)' >/dev/null || fail "the signed-out page has no Sign in"
 settings set ssh true
 settings set hostname smoke-test

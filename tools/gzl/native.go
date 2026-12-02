@@ -24,8 +24,6 @@ type nativeSources struct {
 	// The zig installation that linked it, and its version.
 	zig        string
 	zigVersion string
-	// A folder of font folders, each holding a font's files and license.
-	fonts string
 }
 
 type cargoMetadata struct {
@@ -99,6 +97,19 @@ func crates(meta *cargoMetadata, program string) ([]nativeComponent, error) {
 		for _, n := range names {
 			c.files[portablePath(n)] = filepath.Join(dir, filepath.FromSlash(n))
 		}
+		if p.Name == "raylib-sys" && p.Version == "6.0.0" {
+			c.files["LICENSE.md"] = "packaging/licenses/raylib-sys-6.0.0.md"
+			c.files["raylib-LICENSE"] = filepath.Join(dir, "raylib", "LICENSE")
+		}
+		if p.Name == "rayui" {
+			c.Path = "github.com/gizlet/rayui"
+			for font, license := range map[string]string{"Inter": "Inter-OFL.txt", "SpaceGrotesk": "SpaceGrotesk-OFL.txt", "DroidSansFallback": "DroidSansFallback-LICENSE.txt"} {
+				list = append(list, nativeComponent{
+					&Component{Path: "font " + font, Dir: "licenses/fonts/" + font, UsedBy: []string{program}},
+					map[string]string{"LICENSE.txt": filepath.Join(dir, "fonts", license)},
+				})
+			}
+		}
 		list = append(list, c)
 	}
 	if meta.Resolve.Root == "" || len(list) == 0 {
@@ -133,25 +144,6 @@ func (s nativeSources) components() ([]nativeComponent, error) {
 		fixed("zig compiler-rt", s.zigVersion, "licenses/zig", map[string]string{"LICENSE": filepath.Join(s.zig, "LICENSE")}),
 		fixed("LLVM libunwind (from zig)", s.zigVersion, "licenses/zig/libunwind", map[string]string{"LICENSE.TXT": filepath.Join(s.zig, "lib", "libunwind", "LICENSE.TXT")}),
 	)
-	fonts, err := os.ReadDir(s.fonts)
-	if err != nil {
-		return nil, err
-	}
-	for _, f := range fonts {
-		if !f.IsDir() {
-			continue
-		}
-		dir := filepath.Join(s.fonts, f.Name())
-		names, err := moduleLicenseFiles(dir, true)
-		if err != nil {
-			return nil, err
-		}
-		files := map[string]string{}
-		for _, n := range names {
-			files[n] = filepath.Join(dir, n)
-		}
-		list = append(list, fixed("font "+f.Name(), "", "licenses/fonts/"+portablePath(f.Name()), files))
-	}
 	return list, nil
 }
 
