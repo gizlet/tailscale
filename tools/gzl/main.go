@@ -53,11 +53,10 @@ func main() {
 		fs.StringVar(&native.rustDocs, "rust-docs", "", "the Rust toolchain's share/doc/rust")
 		fs.StringVar(&native.zig, "zig", "", "the zig installation that linked the program")
 		fs.StringVar(&native.zigVersion, "zig-version", "", "zig's version")
-		fs.StringVar(&native.fonts, "fonts", "", "the folder of font folders the program ships")
 		fs.Parse(os.Args[2:])
 		var nativePtr *nativeSources
 		if native.program != "" {
-			if native.metadata == "" || native.rustVersion == "" || native.rustDocs == "" || native.zig == "" || native.zigVersion == "" || native.fonts == "" {
+			if native.metadata == "" || native.rustVersion == "" || native.rustDocs == "" || native.zig == "" || native.zigVersion == "" {
 				usage()
 			}
 			nativePtr = &native

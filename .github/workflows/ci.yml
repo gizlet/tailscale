@@ -74,8 +74,12 @@ jobs:
         run: ./scripts/build.sh --clean-cache "$RUNNER_TEMP/rebuild" && cmp dist/*.gzl "$RUNNER_TEMP"/rebuild/*.gzl
       - name: Test and verify the package
         run: ./scripts/dev.sh test
-      - name: Smoke-test the service under systemd
-        run: sudo ./scripts/smoke-test.sh dist/*.gzl
+      - name: Smoke-test the service and its packaged settings entry
+        run: |
+          cmake -S "$(echo .cache/cargo-home/registry/src/*/raylib-sys-6.0.0/raylib)" -B "$RUNNER_TEMP/raylib" \
+            -DBUILD_SHARED_LIBS=ON -DBUILD_EXAMPLES=OFF -DGLFW_BUILD_WAYLAND=OFF -DGLFW_BUILD_X11=ON
+          cmake --build "$RUNNER_TEMP/raylib" --parallel
+          sudo env SMOKE_RAYLIB_LIB="$RUNNER_TEMP/raylib/raylib" ./scripts/smoke-test.sh dist/*.gzl
       - run: sha256sum dist/*.gzl | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

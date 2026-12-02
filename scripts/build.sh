@@ -67,20 +67,30 @@ GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false \
 cp packaging/tailscale "$stage/bin/tailscale"
 
 # The settings program the launcher opens full screen: Rust, linked by zig
-# against glibc and loading Gizlet runtime 1's raylib when it starts, with the
-# fonts it draws with. Paths are remapped so the build does not depend on
+# against glibc and Gizlet runtime 1's raylib. Paths are remapped independently of
 # where the repository or the cache is.
 (
 	cd settings
+	export GIZLET_RAYLIB_LIB="$cache/raylib-$RAYLIB_SHA256"
+	mkdir -p "$GIZLET_RAYLIB_LIB"
+	if [ ! -f "$GIZLET_RAYLIB_LIB/libraylib.so" ]; then
+		curl -fsSL --retry 3 -o "$work/runtime.sqfs" "$RUNTIME_URL"
+		[ "$(sha256 "$work/runtime.sqfs")" = "$RUNTIME_SHA256" ] || die "Runtime checksum mismatch"
+		unsquashfs -cat "$work/runtime.sqfs" lib/libraylib.so.600 >"$work/libraylib.so"
+		[ "$(sha256 "$work/libraylib.so")" = "$RAYLIB_SHA256" ] || die "raylib checksum mismatch"
+		cp "$work/libraylib.so" "$GIZLET_RAYLIB_LIB/libraylib.so"
+	fi
+	[ "$(sha256 "$GIZLET_RAYLIB_LIB/libraylib.so")" = "$RAYLIB_SHA256" ] || die "cached raylib checksum mismatch"
+	inc=$zigroot/lib/libc/include
+	export CC_aarch64_unknown_linux_gnu="$root/scripts/zig-cc"
+	export BINDGEN_EXTRA_CLANG_ARGS_aarch64_unknown_linux_gnu="-isystem \"$inc/aarch64-linux-gnu\" -isystem \"$inc/generic-glibc\" -isystem \"$inc/any-linux-any\""
 	# Separated by the unit separator, as CARGO_ENCODED_RUSTFLAGS reads them, so paths may hold spaces.
 	CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="$root/scripts/zig-cc" \
 		CARGO_ENCODED_RUSTFLAGS=$(printf '%s\037%s\037%s' "--remap-path-prefix=$root=/src" "--remap-path-prefix=$CARGO_HOME=/cargo" "--remap-path-prefix=$rustroot=/rust") \
-		cargo build --quiet --release --locked --target "$rust_target" --target-dir "$cargo_target"
-	cargo metadata --quiet --locked --format-version 1 --filter-platform "$rust_target" >"$work/cargo-metadata.json"
+		cargo build --quiet --release --locked --features gizlet-os --target "$rust_target" --target-dir "$cargo_target"
+	cargo metadata --quiet --locked --features gizlet-os --format-version 1 --filter-platform "$rust_target" >"$work/cargo-metadata.json"
 )
 cp "$cargo_target/$rust_target/release/tailscale-settings" "$stage/bin/tailscale-settings"
-mkdir -p "$stage/share/tailscale-settings"
-cp settings/fonts/*/*.ttf "$stage/share/tailscale-settings/"
 
 # License texts for this package, Go, Tailscale and every module linked into
 # the Go binaries, read from their build information, and for the settings
@@ -89,7 +99,7 @@ cp settings/fonts/*/*.ttf "$stage/share/tailscale-settings/"
 	-module "tailscale.com=$src" -module "github.com/gizlet/tailscale=$root" \
 	-native-program tailscale-settings -cargo-metadata "$work/cargo-metadata.json" \
 	-rust-version "$RUST_VERSION" -rust-docs "$rustroot/share/doc/rust" \
-	-zig "$zigroot" -zig-version "$ZIG_VERSION" -fonts settings/fonts \
+	-zig "$zigroot" -zig-version "$ZIG_VERSION" \
 	"$stage/bin/tailscaled" "$stage/bin/tailscale-service"
 
 "$gzl" pack -toml gizlet.toml -stage "$stage" -out "$out"

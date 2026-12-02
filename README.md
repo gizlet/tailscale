@@ -18,7 +18,7 @@ On the handheld, connect to Wi-Fi, open the Store, switch to **Services** and in
 
 ```sh
 ssh root@gizlet-a1b2.local
-curl -fLo /tmp/tailscale.gzl https://dl.gizlet.io/github.com/gizlet/tailscale/v0.3.1/io.gizlet.tailscale-0.3.1-aarch64-unknown-linux-gnu-lite.gzl
+curl -fLo /tmp/tailscale.gzl https://dl.gizlet.io/github.com/gizlet/tailscale/v0.4.0/io.gizlet.tailscale-0.4.0-aarch64-unknown-linux-gnu-lite.gzl
 gizlet install /tmp/tailscale.gzl
 ```
 
@@ -54,9 +54,9 @@ On Gizlet OS 0.4.30 or newer, open **Services → Tailscale** and press **Open s
 
 On the keyboard, A types the focused key, B deletes, Y adds a space and Start finishes; a USB keyboard types directly.
 
-The program is Rust and draws with Gizlet runtime 1's raylib, which it loads when it starts, at 640×480 in the launcher's style. It reads the page from `tailscale-service settings show`, which asks tailscaled's LocalAPI on the service's socket and prints the rows as JSON, and changes it with `settings set ID VALUE` and `settings press ID`; each command finishes within 16 seconds. [Program](settings/src/main.rs) · [Helper](cmd/tailscale-service/settings.go)
+The Rust program uses rayui 0.1.1 for layout, controls and text. It reads Gizlet Sans from the Runtime's `GIZLET_FONT_DIR` and uses rayui's embedded fallback faces if the pair is unavailable. The device executable links to Runtime 1's `libraylib.so.600`. It reads the page from `tailscale-service settings show` and sends changes with `settings set ID VALUE` and `settings press ID`. Each helper command finishes within 16 seconds. [Program](settings/src/main.rs) · [Helper](cmd/tailscale-service/settings.go)
 
-To try it on a Mac or Linux desktop, build a desktop raylib 6.0 shared library and run it against a tailscaled you start yourself, with `GIZLET_RAYLIB` naming the library, `GIZLET_SERVICE_DIR` a folder with `bin/tailscale-service` and the fonts in `share/tailscale-settings`, and `GIZLET_RUNTIME_DIR` the folder of tailscaled's socket: `cd settings && cargo run`. `TAILSCALE_SETTINGS_SCRIPT` drives it for screenshots (see [main.rs](settings/src/main.rs)).
+On macOS or Linux, run `cd settings && cargo run --locked`. The desktop build compiles its own raylib. Point `GIZLET_SERVICE_DIR` at a folder containing the host's `bin/tailscale-service`, and `GIZLET_RUNTIME_DIR` at the folder containing tailscaled's socket. For a preview, use a test helper that returns page JSON. Set `GIZLET_LANG=zh-CN` and `RAYUI_SCRIPT=wait:40,down,a,shot:/tmp/settings.png,quit` to exercise controller input and capture the 640×480 window. `TAILSCALE_SETTINGS_SCRIPT` also accepts the earlier semicolon-separated commands.
 
 ## Signing in from the command line
 
@@ -93,7 +93,7 @@ gizlet uninstall io.gizlet.tailscale
 
 | Path | Holds |
 | --- | --- |
-| `/opt/gizlet/services/io.gizlet.tailscale/` | The package: `bin/tailscale-service` (the entry), `bin/tailscaled` (daemon and CLI), `bin/tailscale` (CLI wrapper), `bin/tailscale-settings` (the settings program) with its fonts in `share/tailscale-settings/`, `licenses/` |
+| `/opt/gizlet/services/io.gizlet.tailscale/` | `bin/tailscale-service` (entry), `bin/tailscaled` (daemon and CLI), `bin/tailscale` (CLI wrapper), `bin/tailscale-settings` (settings with embedded fallback fonts), `licenses/` |
 | `/opt/gizlet/service-data/io.gizlet.tailscale/` | Its state (`GIZLET_STATE_DIR`): `tailscaled.state` with the node and machine keys, buffered logs, Taildrop files |
 | `/run/gizlet-services/io.gizlet.tailscale/tailscaled.sock` | The LocalAPI socket, in `GIZLET_RUNTIME_DIR`, gone when the service stops |
 
@@ -101,19 +101,19 @@ gizlet uninstall io.gizlet.tailscale
 
 ## Building
 
-Run on Linux or macOS with `sh`, `curl`, `git` and `tar` (with xz):
+Building on Linux or macOS requires `sh`, `curl`, `git`, `tar` with xz, `unsquashfs`, a C compiler, CMake and libclang. Linux desktop tests also need X11 and GL development packages. The package build extracts its link library from the Runtime image pinned in `upstream.env`.
 
 ```sh
 ./scripts/dev.sh package           # dist/io.gizlet.tailscale-<version>-aarch64-unknown-linux-gnu-lite.gzl
 ./scripts/dev.sh test              # gofmt, go vet, Go and Rust unit tests, verification of dist/*.gzl
-sudo ./scripts/smoke-test.sh dist/*.gzl   # ARM64 Linux with systemd only
+sudo env SMOKE_RAYLIB_LIB=/path/to/raylib/lib ./scripts/smoke-test.sh dist/*.gzl   # ARM64 Linux, systemd, Xvfb and desktop raylib 6
 ```
 
 `scripts/dev.sh` is the common Gizlet entry point over `scripts/build.sh` and `scripts/test.sh`; `build` is the same as `package`, and `run` explains that a service has no screen.
 
 `build.sh` downloads Go 1.27.4, Rust 1.100.0 (rustc, cargo and the standard libraries for the host and the device) and zig 0.17.1 and checks their SHA-256 against [upstream.env](upstream.env), fetches Tailscale's tag and checks that it is the pinned commit, and builds both Go programs static (`CGO_ENABLED=0`) with `-trimpath`. Go modules are checked against `go.sum` and Go's checksum database, crates against `settings/Cargo.lock`. The settings program is built for `aarch64-unknown-linux-gnu`, linked by zig against glibc 2.36 ([scripts/zig-cc](scripts/zig-cc)), with source paths remapped. `tools/gzl` writes `manifest.json` from [gizlet.toml](gizlet.toml), copies the license and notice files of every module in the Go programs' build information, of every crate the settings program links (from `cargo metadata`), of Rust's standard library, of zig's compiler-rt and libunwind and of the fonts (failing on a missing or unrecognized license), writes `CHECKSUMS`, and zips everything in byte order with fixed timestamps and modes. The same commit therefore builds the same package byte for byte; CI builds it twice, once with empty build caches, and compares. Downloads are cached in `.cache` (`GIZLET_CACHE` moves it).
 
-`test.sh` verifies a package as the Store and device read it, and that `bin/tailscaled` is the pinned tag and commit, built with the pinned Go for linux/arm64 with the expected tags, that the settings program is an ARM64 executable needing only glibc, with its fonts, and that every component has its license files. `smoke-test.sh` installs the package under a systemd unit like the one Gizlet OS writes and checks that it starts, that the CLI reaches it, that the settings program changes prefs and gets a sign-in code, that it gets a sign-in link from Tailscale's control server (never opened), that a stop is clean and leaves no process, socket, network change or file outside its state, and that the state survives a restart.
+`test.sh` checks the manifest, checksums, licenses, pinned Tailscale build and ARM64 settings ELF, including the Runtime raylib SONAME. `smoke-test.sh` opens the packaged settings entry in Xvfb, exercises the helper against tailscaled under systemd, checks that the control server issues a sign-in link, and verifies that stopping the service cleans up and restarting preserves its state.
 
 To update Rust or zig, change their versions and checksums in `upstream.env` and the versions in `NOTICE.md`. To update Tailscale, change the version, commit and, if its `go.mod` asks for a newer Go, the Go version and checksums in `upstream.env`, update the version in `NOTICE.md`, and bump `version` in `gizlet.toml`.
 
@@ -129,7 +129,7 @@ Pull requests run `CI` (build, rebuild and compare, tests, systemd smoke test on
 | [upstream.env](upstream.env) | Pinned Tailscale, Go, Rust and zig |
 | [cmd/tailscale-service](cmd/tailscale-service/main.go) | The service entry and CLI connection |
 | [settings.go](cmd/tailscale-service/settings.go) | The settings helper: reads and changes tailscaled's state for the settings program |
-| [settings](settings/src/main.rs) | The settings program the launcher opens, with its fonts |
+| [settings](settings/src/main.rs) | The rayui settings program the launcher opens |
 | [packaging](packaging) | The CLI wrapper |
 | [AGENTS.md](AGENTS.md) | Rules for coding agents |
 | [tools/gzl](tools/gzl) | Manifest, licenses, packing and verification |

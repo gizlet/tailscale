@@ -157,11 +157,6 @@ func verify(specPath string, upstream Upstream, file string) error {
 	} else if err := checkRuntimeELF(data, manifest.Target); err != nil {
 		return fmt.Errorf("%s: %w", manifest.Settings, err)
 	}
-	for _, font := range []string{"Inter-Regular.ttf", "Inter-SemiBold.ttf", "DroidSansFallbackFull.ttf"} {
-		if _, ok := contents["share/tailscale-settings/"+font]; !ok {
-			return fmt.Errorf("the settings program's font %s is missing", font)
-		}
-	}
 	if err := verifyTailscaled(binaries["tailscaled"], contents["bin/tailscaled"], upstream); err != nil {
 		return fmt.Errorf("bin/tailscaled: %w", err)
 	}
@@ -196,7 +191,7 @@ func verify(specPath string, upstream Upstream, file string) error {
 	for _, name := range []string{
 		"licenses/README.md", "licenses/go/LICENSE", "licenses/go/PATENTS", "licenses/github.com/gizlet/tailscale/LICENSE", "licenses/github.com/gizlet/tailscale/NOTICE.md",
 		"licenses/rust/LICENSE-MIT.txt", "licenses/rust/LICENSE-APACHE.txt", "licenses/zig/LICENSE", "licenses/zig/libunwind/LICENSE.TXT",
-		"licenses/fonts/Inter/LICENSE.txt", "licenses/fonts/DroidSansFallback/LICENSE.txt",
+		"licenses/fonts/Inter/LICENSE.txt", "licenses/fonts/DroidSansFallback/LICENSE.txt", "licenses/fonts/SpaceGrotesk/LICENSE.txt",
 	} {
 		if _, ok := contents[name]; !ok {
 			return fmt.Errorf("%s is missing", name)
