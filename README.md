@@ -18,7 +18,7 @@ On the handheld, connect to Wi-Fi, open the Store, switch to **Services** and in
 
 ```sh
 ssh root@gizlet-a1b2.local
-curl -fLo /tmp/tailscale.gzl https://dl.gizlet.io/github.com/gizlet/tailscale/v0.4.0/io.gizlet.tailscale-0.4.0-aarch64-unknown-linux-gnu-lite.gzl
+curl -fLo /tmp/tailscale.gzl https://dl.gizlet.io/github.com/gizlet/tailscale/v0.4.1/io.gizlet.tailscale-0.4.1-aarch64-unknown-linux-gnu-lite.gzl
 gizlet install /tmp/tailscale.gzl
 ```
 
@@ -54,7 +54,7 @@ On Gizlet OS 0.4.30 or newer, open **Services → Tailscale** and press **Open s
 
 On the keyboard, A types the focused key, B deletes, Y adds a space and Start finishes; a USB keyboard types directly.
 
-The Rust program uses rayui 0.1.1 for layout, controls and text. It reads Gizlet Sans from the Runtime's `GIZLET_FONT_DIR` and uses rayui's embedded fallback faces if the pair is unavailable. The device executable links to Runtime 1's `libraylib.so.600`. It reads the page from `tailscale-service settings show` and sends changes with `settings set ID VALUE` and `settings press ID`. Each helper command finishes within 16 seconds. [Program](settings/src/main.rs) · [Helper](cmd/tailscale-service/settings.go)
+The Rust program uses rayui 0.4.1 (with gizlet-device-input 1.4.2) for layout, controls and text. It reads Gizlet Sans from the Runtime's `GIZLET_FONT_DIR` and uses rayui's embedded fallback faces if the pair is unavailable. The device executable links to Runtime 1's `libraylib.so.600`. It reads the page from `tailscale-service settings show` and sends changes with `settings set ID VALUE` and `settings press ID`. Each helper command finishes within 16 seconds. [Program](settings/src/main.rs) · [Helper](cmd/tailscale-service/settings.go)
 
 On macOS or Linux, run `cd settings && cargo run --locked`. The desktop build compiles its own raylib. Point `GIZLET_SERVICE_DIR` at a folder containing the host's `bin/tailscale-service`, and `GIZLET_RUNTIME_DIR` at the folder containing tailscaled's socket. For a preview, use a test helper that returns page JSON. Set `GIZLET_LANG=zh-CN` and `RAYUI_SCRIPT=wait:40,down,a,shot:/tmp/settings.png,quit` to exercise controller input and capture the 640×480 window. `TAILSCALE_SETTINGS_SCRIPT` also accepts the earlier semicolon-separated commands.
 

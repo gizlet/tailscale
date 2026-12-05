@@ -295,3 +295,26 @@ func TestSettingsCommandsKeepOneDeadline(t *testing.T) {
 		t.Errorf("two commands took %s, past their deadlines", elapsed)
 	}
 }
+
+func TestSettingsSeedCoversChineseTexts(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "settings", "src", "app.rs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := strings.Index(string(src), "const SEED_ZH:")
+	if start < 0 {
+		t.Fatal("SEED_ZH not found in settings/src/app.rs")
+	}
+	end := strings.Index(string(src[start:]), "];")
+	if end < 0 {
+		t.Fatal("SEED_ZH end not found in settings/src/app.rs")
+	}
+	seed := string(src[start : start+end])
+	for key, pair := range texts {
+		for _, r := range pair[1] {
+			if r >= 0x80 && !strings.ContainsRune(seed, r) {
+				t.Errorf("Chinese char %q from texts[%q] is missing from SEED_ZH in settings/src/app.rs", r, key)
+			}
+		}
+	}
+}

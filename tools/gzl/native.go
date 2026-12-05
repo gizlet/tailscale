@@ -101,6 +101,9 @@ func crates(meta *cargoMetadata, program string) ([]nativeComponent, error) {
 			c.files["LICENSE.md"] = "packaging/licenses/raylib-sys-6.0.0.md"
 			c.files["raylib-LICENSE"] = filepath.Join(dir, "raylib", "LICENSE")
 		}
+		if p.Name == "gizlet-device-input" {
+			c.Path = "github.com/gizlet/device-input"
+		}
 		if p.Name == "rayui" {
 			c.Path = "github.com/gizlet/rayui"
 			for _, item := range [][2]string{{"Inter", "Inter-OFL.txt"}, {"SpaceGrotesk", "SpaceGrotesk-OFL.txt"}, {"DroidSansFallback", "DroidSansFallback-LICENSE.txt"}} {

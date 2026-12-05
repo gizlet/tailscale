@@ -10,7 +10,8 @@ This package is an unofficial build of the open-source Tailscale client for Gizl
 | Both Go programs | The Go standard library and runtime, Go 1.27.4 | BSD-3-Clause, with Google's patent grant: `go/` |
 | `bin/tailscaled` | The Go modules Tailscale depends on, at the versions in its `go.sum` | Their own licenses, under `modules/<module>/<version>/` |
 | `bin/tailscale-settings` | The Rust standard library; the crates it links (`serde_json`, `qrcode`, `libc` and theirs), at the versions in `settings/Cargo.lock`; zig's compiler-rt and LLVM's libunwind, linked in by zig | MIT, Apache-2.0 and their own licenses, under `rust/`, `crates/<crate>/<version>/` and `zig/` |
-| `bin/tailscale-settings` | [rayui v0.1.1](https://github.com/gizlet/rayui/releases/tag/v0.1.1), including embedded Inter, Space Grotesk and Droid Sans Fallback fonts | MIT in `crates/rayui/`, OFL-1.1 and Apache-2.0 in `fonts/` |
+| `bin/tailscale-settings` | [rayui v0.4.1](https://github.com/gizlet/rayui/releases/tag/v0.4.1), including embedded Inter, Space Grotesk and Droid Sans Fallback fonts | MIT in `crates/rayui/`, OFL-1.1 and Apache-2.0 in `fonts/` |
+| `bin/tailscale-settings` | [gizlet-device-input v1.4.2](https://github.com/gizlet/device-input/releases/tag/v1.4.2) | MIT in `crates/gizlet-device-input/` |
 | `bin/tailscale-settings` | The raylib-sys bindings, with their [upstream license](https://github.com/raylib-rs/raylib-rs/blob/2b0b3e355a911325058544523d0b5845edbbbc55/LICENSE.md) and raylib headers | Zlib in `crates/raylib-sys/` |
 
 `README.md` beside this file lists every component recorded in the Go programs' build information and the settings program's Cargo metadata and toolchain, and the fonts, with the license terms found in its files and which program uses it. Each component's complete license and notice files are in the folder it names; they, not the summary, are authoritative.
