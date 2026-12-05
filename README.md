@@ -18,7 +18,7 @@ On the handheld, connect to Wi-Fi, open the Store, switch to **Services** and in
 
 ```sh
 ssh root@gizlet-a1b2.local
-curl -fLo /tmp/tailscale.gzl https://dl.gizlet.io/github.com/gizlet/tailscale/v0.4.1/io.gizlet.tailscale-0.4.1-aarch64-unknown-linux-gnu-lite.gzl
+curl -fLo /tmp/tailscale.gzl 'https://gizlet.io/assets/github.com/gizlet/tailscale?target=aarch64-unknown-linux-gnu&tier=lite'
 gizlet install /tmp/tailscale.gzl
 ```
 
@@ -111,7 +111,7 @@ sudo env SMOKE_RAYLIB_LIB=/path/to/raylib/lib ./scripts/smoke-test.sh dist/*.gzl
 
 `scripts/dev.sh` is the common Gizlet entry point over `scripts/build.sh` and `scripts/test.sh`; `build` is the same as `package`, and `run` explains that a service has no screen.
 
-`build.sh` downloads Go 1.27.4, Rust 1.100.0 (rustc, cargo and the standard libraries for the host and the device) and zig 0.17.1 and checks their SHA-256 against [upstream.env](upstream.env), fetches Tailscale's tag and checks that it is the pinned commit, and builds both Go programs static (`CGO_ENABLED=0`) with `-trimpath`. Go modules are checked against `go.sum` and Go's checksum database, crates against `settings/Cargo.lock`. The settings program is built for `aarch64-unknown-linux-gnu`, linked by zig against glibc 2.36 ([scripts/zig-cc](scripts/zig-cc)), with source paths remapped. `tools/gzl` writes `manifest.json` from [gizlet.toml](gizlet.toml), copies the license and notice files of every module in the Go programs' build information, of every crate the settings program links (from `cargo metadata`), of Rust's standard library, of zig's compiler-rt and libunwind and of the fonts (failing on a missing or unrecognized license), writes `CHECKSUMS`, and zips everything in byte order with fixed timestamps and modes. The same commit therefore builds the same package byte for byte; CI builds it twice, once with empty build caches, and compares. Downloads are cached in `.cache` (`GIZLET_CACHE` moves it).
+`build.sh` downloads Go 1.27.4, Rust 1.100.0 (rustc, cargo and the standard libraries for the host and the device) and zig 0.17.1 and checks their SHA-256 against [upstream.env](upstream.env), fetches Tailscale's tag and checks that it is the pinned commit, and builds both Go programs static (`CGO_ENABLED=0`) with `-trimpath`. Go modules are checked against `go.sum` and Go's checksum database, crates against `settings/Cargo.lock`. The settings program is built for `aarch64-unknown-linux-gnu`, linked by zig against glibc 2.36 ([scripts/zig-cc](scripts/zig-cc)), with source paths remapped. `tools/gzl` writes `manifest.json` from [gizlet.toml](gizlet.toml), copies the license and notice files of every module in the Go programs' build information, of every crate the settings program links (from `cargo metadata`), of Rust's standard library, of zig's compiler-rt and libunwind and of the fonts (failing on a missing or unrecognized license), writes `CHECKSUMS`, and zips everything in byte order with fixed timestamps and modes. The same commit and package version build the same package byte for byte. CI builds it twice, once with empty build caches, and compares. Downloads are cached in `.cache` (`GIZLET_CACHE` moves it).
 
 `test.sh` checks the manifest, checksums, licenses, pinned Tailscale build and ARM64 settings ELF, including the Runtime raylib SONAME. `smoke-test.sh` opens the packaged settings entry in Xvfb, exercises the helper against tailscaled under systemd, checks that the control server issues a sign-in link, and verifies that stopping the service cleans up and restarting preserves its state.
 
@@ -119,7 +119,7 @@ To update Rust or zig, change their versions and checksums in `upstream.env` and
 
 ## Releasing
 
-Pull requests run `CI` (build, rebuild and compare, tests, systemd smoke test on GitHub's ARM64 runner) and `Codex Code Review` from gizlet-bot's `/ci` and `/codex-review` comments. A merge to `main` that changes `version` in `gizlet.toml` builds the package again and the shared [Store release workflow](https://github.com/gizlet/.github#releasing-to-gizlet-store) tags `v<version>`, publishes the GitHub release with the `.gzl`, submits it to the Gizlet Store and waits until the Store reports it `ready`.
+Pull requests run `CI` (build, rebuild and compare, tests, systemd smoke test on GitHub's ARM64 runner) and `Codex Code Review` from gizlet-bot's `/ci` and `/codex-review` comments. Every push to `main` publishes a GitHub pre-release tagged `v<version>-dev.<run number>` and the matching package on the Store's dev channel. To publish stable, push the tag `v<version>` on a commit in `main` whose `gizlet.toml` declares that version. The shared [Store release workflow](https://github.com/gizlet/.github/blob/latest/.github/workflows/store-channels.yml) waits for the package to be `ready`. The Store installs the latest stable release by default.
 
 ## Key files
 

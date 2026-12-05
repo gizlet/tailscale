@@ -4,8 +4,8 @@ name: CI
 # posted by gizlet-bot when the pull request is opened or updated, or by a
 # writer to run it again. Comment events run this file from the default
 # branch, so a pull request cannot rewrite its own required check. Do not add
-# a pull_request trigger. Pushes to main and version tags also release to the
-# Gizlet Store when gizlet.toml's version is new.
+# a pull_request trigger. Every push to main publishes a dev release, and
+# pushing v<version> on a commit in main publishes stable.
 
 on:
   issue_comment:
@@ -25,6 +25,11 @@ on:
         required: false
         default: ''
         type: string
+
+# Comments and PR dispatches use their own group even when their ref is main.
+concurrency:
+  group: store-ci-${{ (github.event_name == 'issue_comment' || inputs.pull_request_number != '') && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 permissions: {}
 
@@ -66,6 +71,7 @@ jobs:
         with:
           ref: ${{ needs.start.outputs.head_sha || github.sha }}
           persist-credentials: false
+      - uses: gizlet/.github/.github/actions/version@latest
       - name: Install raylib build and preview dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y cmake libclang-dev xorg-dev libgl1-mesa-dev squashfs-tools xvfb xauth
       - name: Build the package
@@ -92,12 +98,13 @@ jobs:
     needs: package
     if: >-
       !cancelled() && needs.package.result == 'success' && (
-        (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag'))
-        || (github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.pull_request_number == ''))
+        github.event_name == 'push'
+        || (github.event_name == 'workflow_dispatch' && inputs.pull_request_number == ''
+            && (github.ref_type == 'tag' || github.ref == 'refs/heads/main')))
     permissions:
       contents: write
       id-token: write
-    uses: gizlet/.github/.github/workflows/store-release.yml@latest
+    uses: gizlet/.github/.github/workflows/store-channels.yml@latest
 
   finish:
     if: always() && needs.start.outputs.run == 'true'
