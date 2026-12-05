@@ -48,6 +48,61 @@ fn tr(en: &'static str, zh: &'static str) -> &'static str {
     }
 }
 
+/// Every Chinese string shown by this program or returned by `tailscale-service settings`
+/// (`cmd/tailscale-service/settings.go`), pre-seeded before the first frame so no
+/// font-atlas rebuild spike occurs on handhelds.
+const SEED_ZH: &[&str] = &[
+    // settings/src/app.rs
+    "无法读取设置",
+    "正在读取设置",
+    "Fn  退出",
+    "显示",
+    "隐藏",
+    "失败：",
+    // cmd/tailscale-service/settings.go
+    "账户",
+    "设置",
+    "Tailscale 未运行",
+    "启动后即可登录和更改设置。",
+    "启动 Tailscale",
+    "无法启动 Tailscale：",
+    "正在启动 Tailscale",
+    "未登录",
+    "登录后，这台掌机会加入你的 tailnet。按“登录”，再用手机扫描二维码。",
+    "登录",
+    "重新获取登录二维码",
+    "用手机扫码并登录 Tailscale",
+    "使用 Auth Key 登录",
+    "等待批准",
+    "需要 tailnet 管理员在 Tailscale 管理后台批准这台设备。",
+    "登录账户",
+    "连接",
+    "已连接",
+    "正在连接",
+    "已断开",
+    "Tailscale 地址",
+    "MagicDNS 名称",
+    "退出登录",
+    "退出 Tailscale 登录？在重新登录前，这台掌机会离开你的 tailnet。",
+    "连接到 tailnet",
+    "阻止传入连接",
+    "设备名称",
+    "Tailscale 版本",
+    "Tailscale 没有获取到登录二维码，请检查网络后重试。",
+    "Auth Key 未被接受，请检查后重试。",
+    "设备名称只能包含最多 63 个字母、数字和连字符。",
+    "Tailscale 未运行，请先启动它。",
+    "Tailscale 没有及时响应，请重试。",
+];
+
+fn seed_text_for(strings: Strings) -> Vec<String> {
+    if strings == Strings::ZH {
+        SEED_ZH.iter().map(|&s| s.to_owned()).collect()
+    } else {
+        Vec::new()
+    }
+}
+
 impl Settings {
     pub fn new(helper: PathBuf) -> Self {
         Self {
@@ -202,6 +257,9 @@ impl App for Settings {
     }
     fn sounds(&self) -> bool {
         false
+    }
+    fn seed_text(&self) -> Vec<String> {
+        seed_text_for(Strings::current())
     }
 
     fn view(&self) -> Element<Msg> {
@@ -394,16 +452,49 @@ fn draw_qr(painter: &Painter, bounds: Rect, qr: &Qr) {
     let top = snap(bounds.cy() - module * qr.width as f32 / 2.0);
     painter.rect(bounds.x, bounds.y, bounds.w, bounds.h, 0.0, rgb(0xffffff));
     for row in 0..qr.width {
-        for col in 0..qr.width {
-            if qr.at(col, row) {
-                painter.rect(
-                    left + col as f32 * module,
-                    top + row as f32 * module,
-                    module,
-                    module,
-                    0.0,
-                    rgb(0),
-                );
+        let y = top + row as f32 * module;
+        let mut col = 0;
+        while col < qr.width {
+            if !qr.at(col, row) {
+                col += 1;
+                continue;
+            }
+            let start = col;
+            while col < qr.width && qr.at(col, row) {
+                col += 1;
+            }
+            painter.rect(
+                left + start as f32 * module,
+                y,
+                (col - start) as f32 * module,
+                module,
+                0.0,
+                rgb(0),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seeds_chinese_strings_only_for_zh() {
+        assert!(seed_text_for(Strings::EN).is_empty());
+        let zh: String = seed_text_for(Strings::ZH).concat();
+        for required in [
+            "无法读取设置",
+            "正在读取设置",
+            "退出",
+            "显示",
+            "隐藏",
+            "失败：",
+            "重新获取登录二维码",
+            "退出 Tailscale 登录？",
+        ] {
+            for ch in required.chars().filter(|c| !c.is_ascii()) {
+                assert!(zh.contains(ch), "missing seeded char {ch:?} from {required:?}");
             }
         }
     }

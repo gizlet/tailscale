@@ -337,3 +337,34 @@ func TestCratesFollowNormalDependencies(t *testing.T) {
 		t.Errorf("crates =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+func TestGizletDeviceInputCratePath(t *testing.T) {
+	dir := t.TempDir()
+	gitSrc := "git+https://github.com/gizlet/device-input?tag=v1.4.2#deadbeef"
+	writeFile(t, filepath.Join(dir, "Cargo.toml"), []byte("[package]"), 0o644)
+	writeFile(t, filepath.Join(dir, "LICENSE"), []byte(mitText), 0o644)
+	meta := &cargoMetadata{}
+	meta.Packages = append(meta.Packages, struct {
+		ID           string `json:"id"`
+		Name         string `json:"name"`
+		Version      string `json:"version"`
+		ManifestPath string `json:"manifest_path"`
+		Source       *string
+	}{ID: "di", Name: "gizlet-device-input", Version: "1.4.2", ManifestPath: filepath.Join(dir, "Cargo.toml"), Source: &gitSrc})
+	if err := json.Unmarshal([]byte(`{"root": "root", "nodes": [{"id": "root", "deps": [{"pkg": "di", "dep_kinds": [{"kind": null}]}]}]}`), &meta.Resolve); err != nil {
+		t.Fatal(err)
+	}
+	list, err := crates(meta, "tailscale-settings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].Path != "github.com/gizlet/device-input" {
+		t.Fatalf("got %+v", list)
+	}
+	if err := copyNative(t.TempDir(), list); err != nil {
+		t.Fatal(err)
+	}
+	if list[0].License != "MIT" {
+		t.Errorf("license = %q, want MIT", list[0].License)
+	}
+}
