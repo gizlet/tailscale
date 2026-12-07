@@ -78,7 +78,7 @@ From another device on the tailnet, `ssh root@gizlet-a1b2` (with MagicDNS) or `s
 
 To join without a browser, create an auth key in your Tailscale admin console and pass it once: `tailscale up --auth-key=tskey-...`. Treat it as a password, and keep it out of shared shell history. Your account, keys and enrollment stay yours: the package contains none, and nothing is sent to gizlet.
 
-Tailscale runs in userspace-networking mode, as the R36S kernel has no TUN device. Incoming connections from the tailnet to the handheld work, and so do `tailscale ping`, `tailscale file` and Tailscale SSH. Programs on the handheld do not get a route to other tailnet devices; use `tailscale nc HOST PORT` for that. The service changes no routes, firewall rules or DNS settings.
+Tailscale runs in userspace-networking mode, so the service creates no network interface and changes no routes, firewall rules or DNS settings; Gizlet OS 0.5.0 and newer have TUN devices, but this service does not use them. Incoming connections from the tailnet to the handheld work, and so do `tailscale ping`, `tailscale file` and Tailscale SSH. Programs on the handheld do not get a route to other tailnet devices; use `tailscale nc HOST PORT` for that.
 
 ## Signing out and uninstalling
 
