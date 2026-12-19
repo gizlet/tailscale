@@ -24,4 +24,4 @@ Run these from the repository root on Linux or macOS. `./scripts/dev.sh test` mu
 - Ship only code the project may redistribute, keeping the license notices of Tailscale and its modules.
 - Keep `README.md`, the about pages in `store/` and this file current when commands, settings, structure or rules change.
 
-Checked with [gizlet/skill](https://github.com/gizlet/skill) at cc7f8bbd9efa579e6549b49e307bfe2c23d584cf. Use its migration guide to adopt newer conventions.
+Gizlet app conventions: [gizlet-dev](https://github.com/gizlet/skill/tree/main/skills/gizlet-dev).
